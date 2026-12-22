@@ -1,0 +1,42 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Empire du crime : les images du site</title>
+<link rel="stylesheet" href="../style.css">
+<style>body { padding: 1.5rem; } canvas { display: block; margin: 1rem 0; max-width: 100%; }</style>
+</head>
+<body>
+<p>Les deux images du dossier images, dessinées avec le code du jeu. Pour les refaire : ouvrir cette page, puis enregistrer chaque image par un clic droit.</p>
+<script src="../js/donnees.js"></script>
+<script src="../js/suites.js"></script>
+<script src="../js/decisions.js"></script>
+<script src="../js/economie.js"></script>
+<script src="../js/allures.js"></script>
+<script src="../js/vie.js"></script>
+<script src="../js/personnes.js"></script>
+<script src="../js/territoire.js"></script>
+<script src="../js/arsenal.js"></script>
+<script src="../js/gestion.js"></script>
+<script src="../js/police.js"></script>
+<script src="../js/chantiers.js"></script>
+<script src="../js/calendrier.js"></script>
+<script src="../js/moteur.js"></script>
+<script src="../js/personnages.js"></script>
+<script src="../js/decor.js"></script>
+<script src="../js/images.js"></script>
+<script>
+  const toile = (id, l, h) => { const e = document.createElement('canvas'); e.id = id; e.width = l; e.height = h; document.body.append(e); return e.getContext('2d'); };
+  Promise.all(['96px Shrikhand', '600 34px Archivo'].map((p) => document.fonts.load(p))).then(() => {
+    const S = Moteur.nouveau(), look = (rang, justice = null) => Allures.heros({ ...S, justice, rang, rangMax: rang });
+    // partage.jpg : ce qui s'affiche quand on envoie le lien à quelqu'un
+    const c = toile('partage', 1200, 630), mur = Images.tapissage([[look(0), 'calme'], [look(4), 'fier'], [look(8), 'content'], [look(0, 'cellule'), 'triste', 'barreaux']], 1200, 168);
+    c.drawImage(mur, 0, 0, 1200, 630); c.fillStyle = '#fbeecb'; c.shadowColor = 'rgb(0 0 0 / .45)'; c.shadowBlur = 12;
+    c.font = '98px Shrikhand'; c.fillText('Empire du crime', 40, 116); c.shadowBlur = 6; c.font = '600 34px Archivo'; c.fillText('Commence petit dealer. Finis parrain. Ou en prison.', 46, 172);
+    // icone.png : le jeu posé sur l'écran d'accueil d'un téléphone
+    const i = toile('icone', 180, 180); i.fillStyle = '#11404f'; i.fillRect(0, 0, 180, 180); i.scale(5.625, 5.625); i.fillStyle = '#f2b84b'; i.fill(new Path2D('M4 19h24v3H4zM9 19l2-10q5 3 10 0l2 10z'));
+    document.body.dataset.pret = 1;
+  });
+</script>
+</body>
+</html>

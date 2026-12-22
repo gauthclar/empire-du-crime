@@ -4,9 +4,20 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Empire du crime</title>
-<meta name="description" content="Un jeu de gestion : commence petit dealer, conquiers la ville, finis parrain. Ou en prison.">
+<meta name="description" content="Marseille, 1993. Commence petit dealer, conquiers la ville, finis parrain. Ou en prison. Un jeu de gestion gratuit, dans ton navigateur.">
+<meta name="theme-color" content="#11404f">
+<meta property="og:type" content="website">
+<meta property="og:locale" content="fr_FR">
+<meta property="og:url" content="https://gauthclar.github.io/empire-du-crime/">
+<meta property="og:title" content="Empire du crime">
+<meta property="og:description" content="Marseille, 1993. Commence petit dealer, conquiers la ville, finis parrain. Ou en prison.">
+<meta property="og:image" content="https://gauthclar.github.io/empire-du-crime/images/partage.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="apple-touch-icon" href="images/icone.png">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%2311404f'/%3E%3Cpath d='M4 19h24v3H4zM9 19l2-10q5 3 10 0l2 10z' fill='%23f2b84b'/%3E%3C/svg%3E">
-<link rel="stylesheet" href="style.css?v=15">
+<link rel="stylesheet" href="style.css?v=16">
 </head>
 <body>
 <main id="jeu">
@@ -35,34 +46,39 @@
     </footer>
   </section>
   <section id="panneau" aria-label="Ton empire">
-    <nav id="onglets" role="tablist" aria-label="Sections"></nav>
-    <p id="nouvelle" role="status"></p>
+    <div id="haut">
+      <nav id="onglets" role="tablist" aria-label="Sections"></nav>
+      <p id="bourse" aria-hidden="true"></p>
+      <p id="nouvelle" role="status"></p>
+    </div>
     <div id="contenu" role="tabpanel" tabindex="-1"></div>
     <aside id="guide" aria-label="Conseil" aria-live="polite" hidden></aside>
   </section>
 </main>
 <noscript>Ce jeu a besoin de JavaScript.</noscript>
-<script src="js/donnees.js?v=15"></script>
-<script src="js/decisions.js?v=15"></script>
-<script src="js/economie.js?v=15"></script>
-<script src="js/allures.js?v=15"></script>
-<script src="js/vie.js?v=15"></script>
-<script src="js/personnes.js?v=15"></script>
-<script src="js/territoire.js?v=15"></script>
-<script src="js/arsenal.js?v=15"></script>
-<script src="js/gestion.js?v=15"></script>
-<script src="js/police.js?v=15"></script>
-<script src="js/chantiers.js?v=15"></script>
-<script src="js/calendrier.js?v=15"></script>
-<script src="js/moteur.js?v=15"></script>
-<script src="js/guide.js?v=15"></script>
-<script src="js/personnages.js?v=15"></script>
-<script src="js/decor.js?v=15"></script>
-<script src="js/images.js?v=15"></script>
-<script src="js/scene.js?v=15"></script>
-<script src="js/rue.js?v=15"></script>
-<script src="js/toi.js?v=15"></script>
-<script src="js/bureau.js?v=15"></script>
-<script src="js/ui.js?v=15"></script>
+<script src="js/donnees.js?v=16"></script>
+<script src="js/suites.js?v=16"></script>
+<script src="js/decisions.js?v=16"></script>
+<script src="js/economie.js?v=16"></script>
+<script src="js/allures.js?v=16"></script>
+<script src="js/vie.js?v=16"></script>
+<script src="js/personnes.js?v=16"></script>
+<script src="js/territoire.js?v=16"></script>
+<script src="js/arsenal.js?v=16"></script>
+<script src="js/gestion.js?v=16"></script>
+<script src="js/police.js?v=16"></script>
+<script src="js/chantiers.js?v=16"></script>
+<script src="js/calendrier.js?v=16"></script>
+<script src="js/moteur.js?v=16"></script>
+<script src="js/guide.js?v=16"></script>
+<script src="js/personnages.js?v=16"></script>
+<script src="js/decor.js?v=16"></script>
+<script src="js/images.js?v=16"></script>
+<script src="js/scene.js?v=16"></script>
+<script src="js/rue.js?v=16"></script>
+<script src="js/toi.js?v=16"></script>
+<script src="js/bureau.js?v=16"></script>
+<script src="js/une.js?v=16"></script>
+<script src="js/ui.js?v=16"></script>
 </body>
 </html>

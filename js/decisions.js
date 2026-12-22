@@ -1,6 +1,7 @@
 /* Les décisions imposées à chaque palier, le procès et la prison.
    Effets durables : m {milieu: facteur}, tout, expo, cap, coup, deal, preuve (facteurs), com (points de commission).
-   Effets immédiats : sale / propre (secondes de revenus), chaleur, dossier, loyaute (tous les lieutenants).
+   Effets immédiats : sale / propre (secondes de revenus), chaleur, dossier, loyaute (tous les lieutenants),
+   clan [lequel, relations, part de ses hommes qui reste].
    p = chance que ça se passe bien ; sinon c'est `ko` qui s'applique. */
 (function (racine) {
   'use strict';
@@ -36,9 +37,9 @@
         { nom: 'Le quartier', ok: { r: 'Salle pleine, videurs débordés.', m: { nuit: 2.5 }, expo: 1.1 } },
         { nom: 'Les flics du secteur', p: 0.6, ok: { r: 'Ils ont leur table. Et toi, la paix.', m: { nuit: 1.3 }, preuve: 0.7 }, ko: { r: 'L\'un d\'eux ne buvait que de l\'eau, et retenait tout.', m: { nuit: 1.3 }, dossier: 25 } }] },
       { q: 'Les frères Casta veulent la guerre.', choix: [
-        { nom: 'La leur donner', p: 0.55, ok: { r: 'Les frères Casta rasent les murs. Les tiens.', tout: 1.5, chaleur: 20 }, ko: { r: 'Trois semaines de sirènes, et des photos de toi partout.', tout: 1.1, dossier: 28, chaleur: 25 } },
-        { nom: 'Proposer un mariage', ok: { r: 'Ta cousine et l\'aîné. Le buffet était neutre.', tout: 1.15, loyaute: 10 } },
-        { nom: 'Les dénoncer', ok: { r: 'La moitié de la bande tombe. Tes hommes savent comment.', tout: 1.3, loyaute: -20 } }] },
+        { nom: 'La leur donner', p: 0.55, ok: { r: 'Les frères Casta rasent les murs. Les tiens.', tout: 1.5, chaleur: 20, clan: ['casta', -30, 0.5] }, ko: { r: 'Trois semaines de sirènes, et des photos de toi partout.', tout: 1.1, dossier: 28, chaleur: 25, clan: ['casta', -30] } },
+        { nom: 'Proposer un mariage', ok: { r: 'Ta cousine et l\'aîné. Le buffet était neutre.', tout: 1.15, loyaute: 10, clan: ['casta', 60] } },
+        { nom: 'Les dénoncer', ok: { r: 'La moitié de la bande tombe. Tes hommes savent comment.', tout: 1.3, loyaute: -20, clan: ['casta', -40, 0.5] } }] },
       { q: 'Qui tient ta comptabilité ?', choix: [
         { nom: 'Un vrai comptable', ok: { r: 'Tout est écrit. Magnifiquement écrit.', com: -6, preuve: 1.25 } },
         { nom: 'Toi, de tête', ok: { r: 'Rien sur le papier, quelques oublis.', preuve: 0.8, com: 2 } }] },
@@ -110,7 +111,7 @@
   ];
   const CELLULE = [
     { id: 'trafic', nom: 'Monter un trafic au parloir', texte: 'Tu sors avec un pécule pour redémarrer vite.' },
-    { id: 'allies', nom: 'Se faire des alliés en promenade', texte: 'Tous tes revenus +40 % jusqu\'à la fin de cette génération, ou jusqu\'à la prochaine peine.' },
+    { id: 'allies', nom: 'Se faire des alliés en promenade', texte: 'De retour en ville, tes revenus sont multipliés par 2,1 au lieu de 1,5, jusqu\'à ton ancien grade.' },
     { id: 'droit', nom: 'Lire tout le code pénal', texte: 'Ton dossier se remplit 40 % moins vite.' },
     { id: 'evasion', nom: 'Creuser un tunnel', texte: 'Si ça marche, tu gardes la moitié de ton grade. Sinon tu perds tous tes contacts.', p: 0.4 },
   ];

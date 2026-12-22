@@ -43,9 +43,9 @@
       S.chantiers = S.chantiers.filter((c) => c.fin > S.t);
       return finis.map((c) => {
         let nom; S.faits.chantiers++;
-        if (c.quoi === 'amelio') { S.amelio[c.id] = (S.amelio[c.id] || 0) + 1; nom = nomAffaire(S, A[c.id]); noter(S, `Chantier fini : ${nom} rapporte 25 % de plus.`, 'bon'); }
+        if (c.quoi === 'amelio') { S.amelio[c.id] = (S.amelio[c.id] || 0) + 1; nom = nomAffaire(S, A[c.id]); noter(S, `Chantier fini : ${nom}, +25 % de revenus.`, 'bon'); }
         else if (c.quoi === 'zone') { nom = gestion().livrer(S, +c.id, c.t); noter(S, `Chantier fini : ${nom}.`, 'bon'); }
-        else { S.projets[c.id] = 1; nom = projet(c.id).nom; noter(S, `${nom} est inauguré. Il a fallu trois paires de ciseaux.`, 'bon'); }
+        else { S.projets[c.id] = 1; nom = projet(c.id).nom; noter(S, `Inauguration : ${nom[0].toLowerCase() + nom.slice(1)}. Il a fallu trois paires de ciseaux.`, 'bon'); }
         return nom;
       });
     }

@@ -89,6 +89,22 @@
   }
 
   // ---- Immeubles : un milieu ouvert = une rangée, chaque niveau allume des fenêtres
+  /* Les grands projets, plantés dans la ville. etape : de 1 à 9, une grue et une carcasse qui monte ; 10, le bâtiment éclairé. */
+  function projet(c, id, x, L, etape) {
+    const k = mele(L.ombre, L.horizon, 0.44), k2 = mele(k, L.horizon, 0.3), lum = L.lampe, rouge = '#ff5c4d', feu = (a, y) => { rond(c, rouge, a, y, 1.2); voile(c, 0.35, () => rond(c, rouge, a, y, 4)); };
+    const fenetres = (x0, y0, y1, pas, cols, l, h, sauf) => { for (let y = y0; y < y1; y += pas) cols.forEach((d, i) => { if ((Math.round(y) * 7 + i * 3) % sauf) voile(c, 0.88, () => boite(c, lum, x0 + d, y, l, h)); }); };
+    if (etape < 10) {
+      const haut = 56 + 44 * etape / 9; // la carcasse dépasse des toits, et grimpe d'un cran à chaque étape
+      trait(c, k2, 1.6, x - 10, 0, x - 10, -126); trait(c, k2, 1.3, x - 20, -120, x + 17, -120); trait(c, k2, 0.5, x - 10, -126, x + 17, -120); trait(c, k2, 0.5, x - 10, -126, x - 20, -120); boite(c, k2, x - 21, -120, 4, 4); trait(c, k2, 0.4, x + 12, -120, x + 12, -haut - 10); boite(c, k2, x + 9.6, -haut - 10, 4.8, 3.4); feu(x - 10, -127.4);
+      for (let y = 0; y > -haut; y -= 7) trait(c, k2, 0.7, x - 6, y, x + 14, y); [-6, 0.6, 7.2, 14].forEach((d) => trait(c, k2, 0.8, x + d, 0, x + d, -haut)); return;
+    }
+    if (id === 'tour') { forme(c, k, `M${x - 10} 0V-117L${x}-125 ${x + 10}-117V0Z`); boite(c, k2, x + 4, -118, 6, 118); fenetres(x, -112, -52, 4.4, [-7.4, -3.6, 0.2], 2, 2.4, 5); trait(c, k2, 0.8, x, -125, x, -130); feu(x, -131); boite(c, L.accent, x - 9, -117.4, 18, 2.2); }
+    else if (id === 'stade') {
+      [-19, 19].forEach((d) => { trait(c, k2, 1.1, x + d, -60, x + d, -116); boite(c, lum, x + d - 3.4, -120, 6.8, 4); voile(c, 0.16 + 0.2 * L.n, () => forme(c, lum, `M${x + d - 3}-117 ${x + d + 3}-117 ${x - d * 0.4 + 9}-84 ${x - d * 0.4 - 9}-84Z`)); });
+      forme(c, k, `M${x - 25} 0V-80Q${x}-98 ${x + 25}-80V0Z`); forme(c, k2, `M${x - 25}-80Q${x}-98 ${x + 25}-80Q${x}-88 ${x - 25}-80Z`); for (let d = -21; d <= 21; d += 6) voile(c, 0.85, () => boite(c, lum, x + d, -76 - (21 - Math.abs(d)) * 0.24, 2.4, 5));
+    } else if (id === 'hopital') { boite(c, k, x - 12, -106, 24, 106); boite(c, k2, x + 6, -106, 6, 106); boite(c, '#f3f6f2', x - 5, -103, 9, 9); boite(c, '#d8453a', x - 1.6, -101.8, 2.2, 6.6); boite(c, '#d8453a', x - 3.8, -99.6, 6.6, 2.2); fenetres(x, -90, -52, 4.6, [-9.6, -5.6, -1.6, 2.4], 2, 2.3, 4); }
+    else [-9, 8].forEach((d, i) => { const h = 108 - i * 8; trait(c, k2, 1.7, x + d, 0, x + d + 3, -h); trait(c, k2, 1.3, x + d - 9, 2 - h, x + d + 15, -h - 4); trait(c, k2, 0.5, x + d + 12, -h - 3, x + d + 12, -90); feu(x + d + 3, -h - 2); boite(c, ['#c9573f', '#3f7fa8'][i], x + d + 8.6, -90, 7, 4); });
+  }
   function rangee(c, m, ville, L, x0, x1, part) {
     const prof = m / 7, r = hasard(971 * (m + 1) + ville.length * 131), k = mele(L.ombre, L.horizon, 0.1 + prof * 0.5), cote = mele(k, L.horizon, 0.13), large = 24 - prof * 9;
     let x = x0 - r() * large;
@@ -245,6 +261,6 @@
   function banc(c, L) { const k = (x) => mele(x, L.ombre, 0.2 + 0.2 * L.n); [-20, 20].forEach((x) => boite(c, k('#33363f'), x - 1.2, -26, 2.4, 26)); [-19, -25, -31].forEach((y) => boite(c, k('#8a5a34'), -25, y - (y < -20 ? 6 : 0), 50, 3.4)); }
   function poubelle(c, L) { const k = (x) => mele(x, L.ombre, 0.2 + 0.2 * L.n); forme(c, k('#4a5f58'), 'M-8-26 8-26 6.6 0-6.6 0Z'); boite(c, k('#5f766e'), -9, -28.6, 18, 3.4); [-4, 0, 4].forEach((x) => trait(c, k('#3a4c46'), 0.8, x, -24, x * 0.86, -2)); }
 
-  const X = { hasard, boite, coins, voile, halo, texte, etoile, lumiere, ciel, PAYSAGES, palmier, rangee, ETALS, boutique, animer, rideau, garage, GARAGE, voiture, vehicule, POLICE, lampadaire, cone, MOBILIER, banc, poubelle };
+  const X = { hasard, boite, coins, voile, halo, texte, etoile, lumiere, ciel, PAYSAGES, palmier, projet, rangee, ETALS, boutique, animer, rideau, garage, GARAGE, voiture, vehicule, POLICE, lampadaire, cone, MOBILIER, banc, poubelle };
   racine.Decor = X;
 })(window);

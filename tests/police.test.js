@@ -36,6 +36,13 @@ test('chaque réponse fait exactement ce qui est écrit dessus', () => {
   assert.equal(vus, 12);
 });
 
+test('un milieu en style agressif laisse plus de traces, et se calmer après l\'annonce n\'y change rien', () => {
+  const m = prevenu().descente.m, S = prevenu({ modes: { [m]: 2 } }), T = prevenu(); assert.equal(S.descente.m, m); assert.ok(S.descente.agressif && !T.descente.agressif);
+  const lire = (U) => ({ rien: B.pleine(U, m).dossier, ...Object.fromEntries(B.parades(U).map((p) => [p.id, p.ok.dossier || 0])), pari: B.parades(U).find((p) => p.id === 'nier').ko.dossier }), a = lire(T), b = lire(S);
+  for (const k of ['rien', 'vider', 'tomber', 'pari']) assert.equal(b[k] - a[k], R.traces, k); assert.equal(b.commissaire, 0, 'le commissaire efface tout, à son prix');
+  S.modes[m] = 0; assert.deepEqual(lire(S), b); assert.ok(M.charger(JSON.stringify(S)).descente.agressif); T.modes[m] = 2; assert.deepEqual(lire(T), a, 'changer de style pendant l\'attente ne change rien, dans aucun sens');
+});
+
 test('certaines réponses se refusent, et aucune ne marche sans descente', () => {
   assert.deepEqual(B.parades(caid()), []); assert.equal(B.parer(caid(), 'vider', oui), null);
   const seul = prevenu({ rang: 0, rangMax: 0, contacts: {} }); assert.deepEqual(B.parades(seul).map((x) => x.id), ['vider', 'nier'], 'un petit dealer n\'a pas encore d\'hommes à sacrifier');

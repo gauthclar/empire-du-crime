@@ -8,6 +8,7 @@
     seuil: 35, risque: 0.25, // aucune descente sous ce seuil ; chance par jour quand la chaleur approche 100
     repit: 8, preavis: 60, parAgent: 6, // jours tranquilles après une descente ; secondes pour réagir
     caisse: 0.3, niveaux: 0.1, fermeture: 5, piece: 14, reste: 30, // ce que prend une descente, et la chaleur qu'elle laisse
+    traces: 7, // dossier en plus quand le milieu visé tournait en « Agressif », même si on déménage à temps
     sursis: 40, enquete: 0.003, oubli: 35, prescription: 0.12, // au-dessus de sursis le dossier grossit, sous oubli il maigrit (par jour)
     parContact: 0.015, maxContacts: 0.45, maxPlanques: 0.35, plancher: 1 / 3, // on ne devient jamais invisible
     etouffe: 20, attenteEtouffe: 5, piecesOtees: 12, attentePieces: 10, pieceRatee: 6, oubliFaveur: 20, oubliPieces: 60, // jours pour qu'un service soit oublié, et cesse de faire monter les prix
@@ -48,14 +49,15 @@
     function annoncer(S, rng) {
       const l = D.MILIEUX.map((m) => [m.id, exposition(S, m.id)]).filter(([, x]) => x > 0); if (!l.length) return;
       let x = rng() * l.reduce((s, [, v]) => s + v, 0), m = l[l.length - 1][0]; for (const [id, v] of l) { x -= v; if (x < 0) { m = id; break; } }
-      S.descente = { m, fin: S.t + R.preavis + R.parAgent * contact(S, 'agent') };
+      S.descente = { m, fin: S.t + R.preavis + R.parAgent * contact(S, 'agent'), agressif: S.modes[m] === 2 }; // le style est noté à l'annonce : se faire discret ensuite n'efface rien
       noter(S, `Trois camionnettes attendent, moteur éteint. La police vise ce milieu : ${M[m].nom.toLowerCase()}.`, 'mauvais');
     }
+    const traces = (S, m) => ((S.descente ? S.descente.agressif : S.modes[m] === 2) ? R.traces : 0);
     const plusGrosse = (S, m) => [0, 1, 2].map((k) => m + k).sort((a, b) => niv(S, b) - niv(S, a))[0];
     // Ce que coûte une descente qui trouve tout. Les mêmes chiffres servent à prévenir et à punir.
     function pleine(S, m) {
       const id = plusGrosse(S, m), n = niv(S, id), k = Math.min(n - 1, Math.max(1, Math.round(n * R.niveaux)));
-      return { sale: -S.sale * R.caisse * (atout(S, 'avocats') ? 0.5 : 1), niveaux: k > 0 ? [id, k] : null, ferme: R.fermeture, dossier: R.piece + effetMarche(S, 'trace') + arsenal().pire(S), chaleur: R.reste - S.chaleur, armes: true };
+      return { sale: -S.sale * R.caisse * (atout(S, 'avocats') ? 0.5 : 1), niveaux: k > 0 ? [id, k] : null, ferme: R.fermeture, dossier: R.piece + traces(S, m) + effetMarche(S, 'trace') + arsenal().pire(S), chaleur: Math.min(0, R.reste - S.chaleur), armes: true };
     }
     function subir(S, e, m) {
       if (e.sale) S.sale = Math.max(0, S.sale + e.sale);
@@ -80,10 +82,10 @@
     function parades(S) {
       if (!S.descente) return []; const { m } = S.descente, gens = Object.keys(S.hommes).length > 0, bande = Math.max(S.rang, S.rangMax) >= 1, tout = pleine(S, m);
       const l = [
-        { id: 'vider', nom: 'Tout déménager cette nuit', ok: { sale: -S.sale * 0.1, ferme: 4, dossier: 5, chaleur: -20, r: 'Ils ont trouvé un canapé, une plante verte et une facture payée. Ils ont noté la facture.' } },
+        { id: 'vider', nom: 'Tout déménager cette nuit', ok: { sale: -S.sale * 0.1, ferme: 4, dossier: 5 + traces(S, m), chaleur: -20, r: 'Ils ont trouvé un canapé, une plante verte et une facture payée. Ils ont noté la facture.' } },
         { id: 'nier', nom: 'Faire comme si de rien n\'était', p: chanceNier(S), ok: { chaleur: -15, r: 'Ils se sont trompés d\'étage. Le voisin du dessus, lui, est très surpris.' }, ko: { ...tout, r: 'Ils savaient exactement où chercher.' } },
       ];
-      if (bande) l.push({ id: 'tomber', nom: 'Laisser trois hommes tomber', refus: S.troupes < 3 ? 'il te faut trois hommes en réserve' : '', ok: { hommes: -3, ...(gens ? { loyaute: -8 } : {}), dossier: 7, chaleur: -20, r: 'Ils ont tout avoué, surtout ce qu\'ils n\'avaient pas fait.' } });
+      if (bande) l.push({ id: 'tomber', nom: 'Laisser trois hommes tomber', refus: S.troupes < 3 ? 'il te faut trois hommes en réserve' : '', ok: { hommes: -3, ...(gens ? { loyaute: -8 } : {}), dossier: 7 + traces(S, m), chaleur: -20, r: 'Ils ont tout avoué, surtout ce qu\'ils n\'avaient pas fait.' } });
       if (contact(S, 'commissaire')) l.push({ id: 'commissaire', nom: 'Appeler le commissaire', cout: coutCommissaire(S), p: chanceCommissaire(S), ok: { chaleur: -15, r: 'Un pneu crevé, une adresse mal recopiée. Ça arrive aux meilleurs.' }, ko: { ...tout, r: 'Il était en vacances. Son adjoint, non.' } });
       return l;
     }
@@ -118,9 +120,10 @@
       return rate ? { reussi: false, texte: 'On a surpris le greffier avec la mauvaise chemise. Elle est de retour, et plus épaisse.' } : { reussi: true, texte: 'Un dégât des eaux, très localisé. Quelques pages n\'y ont pas survécu.' };
     }
 
+    const inertie = (S, c) => (c > S.chaleur ? R.monte : R.descend * (atteint(S, 0) ? 2 : 1)); // jours pour rejoindre la chaleur visée
     // ---- Le temps qui passe. Rend la descente si personne n'a réagi à temps.
     function passer(S, dt, rng) {
-      const c = cible(S), j = dt / JOUR, jours = c > S.chaleur ? R.monte : R.descend * (atteint(S, 0) ? 2 : 1);
+      const c = cible(S), j = dt / JOUR, jours = inertie(S, c);
       S.chaleur += (c - S.chaleur) * (1 - Math.exp(-j / jours));
       S.faveurs = Math.max(0, S.faveurs - j / R.oubliFaveur); S.nettoyages = Math.max(0, S.nettoyages - j / R.oubliPieces);
       if (S.chaleur < 45) S.faits.calme += j;
@@ -132,11 +135,11 @@
     }
     // En ton absence, personne ne débarque ; mais seul un empire discret se fait oublier.
     function absence(S, jours) {
-      const c = cible(S); S.chaleur = c + (S.chaleur - c) * Math.exp(-jours / R.descend); if (S.chaleur < R.oubli) S.dossier = Math.max(0, S.dossier - R.prescription * jours);
+      const c = cible(S); S.chaleur = c + (S.chaleur - c) * Math.exp(-jours / inertie(S, c)); if (S.chaleur < R.oubli) S.dossier = Math.max(0, S.dossier - R.prescription * jours);
       S.faveurs = Math.max(0, S.faveurs - jours / R.oubliFaveur); S.nettoyages = Math.max(0, S.nettoyages - jours / R.oubliPieces);
     }
     const neuf = () => ({ descente: null, calme: 0, faveurs: 0, nettoyages: 0, pretEtouffer: 0, pretNettoyer: 0, parees: 0 });
-    function valider(S, o) { const d = o.descente; S.descente = d && M[d.m] && niveauMilieu(S, d.m) && Number.isFinite(d.fin) ? { m: d.m, fin: d.fin } : null; }
+    function valider(S, o) { const d = o.descente; S.descente = d && M[d.m] && niveauMilieu(S, d.m) && Number.isFinite(d.fin) ? { m: d.m, fin: d.fin, agressif: d.agressif === true } : null; }
     return { chauffe, chauffer, taille, exposition, brute, discretion, couverture, pression, cible, part, risque, pente, atteint, annoncer, pleine, rafle, parades, parer, coutCommissaire, instruire, coutEtouffer, attenteEtouffer, etouffer, coutNettoyer, attenteNettoyer, risqueNettoyer, nettoyer, service, passer, absence, neuf, valider };
   }
   const X = { REGLES: R, SEUILS, ROLES, creer };

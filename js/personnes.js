@@ -18,14 +18,16 @@
     { id: 'corrompre', nom: 'Corrompre la mairie', prix: 4, bourse: 'propre', texte: 'Un contrôle d\'hygiène, puis deux, puis dix. Use les plus têtus. Laisse une petite trace au dossier.' },
     { id: 'menacer', nom: 'Menacer', prix: 0, bourse: 'sale', texte: 'Gratuit. Très efficace sur les peureux. Mais certains appellent la police.' },
   ];
+  // {Il} et {il} suivent la personne qui répond.
   const REPONSES = {
     cadeau: ['Il fallait pas. Mais posez ça là.', 'C\'est gentil. On reparlera.'],
-    offre: ['Le chiffre lui plaît. Il le relit.', 'Il demande si c\'est en liquide. Évidemment que c\'est en liquide.'],
+    offre: ['Le chiffre lui plaît. {Il} le relit.', '{Il} demande si c\'est en liquide. Évidemment que c\'est en liquide.'],
     corrompre: ['L\'inspecteur a trouvé une souris. Il l\'avait apportée.', 'Fermeture administrative, quinze jours. Le moral baisse.'],
-    menacer: ['Un silence. Puis il baisse le rideau de moitié.', 'Belle vitrine, as-tu dit. Il a très bien compris.'],
-    rate: ['Il a décroché son téléphone devant toi, sans te quitter des yeux.', 'Tout l\'immeuble a entendu. Tout l\'immeuble a une bonne mémoire.'],
-    vendu: ['Il signe. L\'enseigne ne change pas, le patron si.', 'Les clés sont sur le comptoir. Il n\'a pas compté.'],
+    menacer: ['Un silence. Puis {il} baisse le rideau de moitié.', 'Belle vitrine, as-tu dit. {Il} a très bien compris.'],
+    rate: ['{Il} a décroché son téléphone devant toi, sans te quitter des yeux.', 'Tout l\'immeuble a entendu. Tout l\'immeuble a une bonne mémoire.'],
+    vendu: ['{Il} signe. L\'enseigne ne change pas, le nom sur le bail si.', 'Les clés sont sur le comptoir. {Il} n\'a pas compté.'],
   };
+  const accorder = (texte, nom) => { const elle = /^(Mme|Madame|La|Tante) /.test(nom); return texte.replaceAll('{Il}', elle ? 'Elle' : 'Il').replaceAll('{il}', elle ? 'elle' : 'il'); };
 
   const FOURNISSEURS = [
     { id: 'loyal', nom: 'de parole', texte: 'Sa confiance s\'use deux fois moins vite.', usure: 0.5, cadeau: 1, risque: 0.3 },
@@ -33,7 +35,7 @@
     { id: 'nerveux', nom: 'nerveux', texte: 'Le menacer est très risqué.', usure: 1, cadeau: 1, risque: 0.65 },
   ];
   const SURNOMS = ['Le Belge', 'La Comtesse', 'Petit Louis', 'Le Docteur', 'Tante Rose', 'Le Muet', 'Gros Paul', 'La Veuve', 'L\'Ingénieur', 'Le Boiteux', 'Cent-Pour-Cent', 'La Sirène'];
-  const X = { NOMS, TEMPERAMENTS, MOYENS, REPONSES, FOURNISSEURS, SURNOMS };
+  const X = { NOMS, TEMPERAMENTS, MOYENS, REPONSES, FOURNISSEURS, SURNOMS, accorder };
   if (typeof module !== 'undefined' && module.exports) module.exports = X;
   else racine.Personnes = X;
 })(typeof window !== 'undefined' ? window : globalThis);

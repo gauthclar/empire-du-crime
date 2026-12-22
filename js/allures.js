@@ -186,7 +186,8 @@
     panne: 'inconnu', elections: 'candidat', diner: 'anciens', scooter: 'jeune', coupe: 'client', voisins: 'voisine', overdose: 'guetteur', chimiste: 'chimiste', h_anniversaire: 'cuisiniere', h_arrestation: 'inconnu', h_trahison: 'barman',
     livreur: 'livreur', tisane: 'grandmere', tuyau: 'client', cave: 'gardien', controle: 'guetteur', assureur: 'assureur', maillots: 'president', recommande: 'facteur', filature: 'civil', perroquets: 'marin', banquier: 'banquier', conference: 'directrice', destockage: 'confrere',
     syndicat: 'guetteur', broyeuse: 'greffiere', campagne: 'temoin', pompiers: 'pompier', voyante: 'voyante', tournage: 'realisatrice', tonnes: 'impots', mariage: 'anciens', the: 'juge', residence: 'promoteur', arbitre: 'arbitre', taxi: 'taxi', memoires: 'ecrivain', demicode: 'suisse',
-    ministre: 'cabinet', sosie: 'client', cameras: 'ingenieure', statue: 'maire', cardinal: 'cardinal', h_mariage: 'commissaire', h_dette: 'caissiere' }; // le sosie, lui, prend ton propre visage
+    ministre: 'cabinet', sosie: 'client', cameras: 'ingenieure', statue: 'maire', cardinal: 'cardinal', h_mariage: 'commissaire', h_dette: 'caissiere', // le sosie, lui, prend ton propre visage
+    filleul: 'voisine', gymnase: 'directrice', banc: 'gardien', employe: 'client', copie: 'confrere', portraits: 'ecrivain', ruban: 'maire', retraite: 'commissaire', roses: 'anciens', fille: 'cabinet', necro: 'inconnu' };
 
   const BAS = { bas: ['pantalon', '#3a3d49'], pieds: ['souliers', '#1f1a1c'] };
   function graine(t) { let h = 2166136261; for (const c of String(t)) h = Math.imul(h ^ c.charCodeAt(0), 16777619); h = Math.imul(h ^ (h >>> 15), 2246822507); h = (h ^ (h >>> 13)) >>> 0; return () => (h = Math.imul(h, 48271) >>> 0 || 1, (h >>> 8) / 16777216); }

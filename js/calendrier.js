@@ -10,11 +10,11 @@
     { id: 'penurie', nom: 'Pénurie', texte: 'Un bateau n\'est jamais arrivé. Les prix, eux, sont montés à bord.', m: { rue: 1.25, contrebande: 0.8 } },
     { id: 'elections', nom: 'Campagne électorale', texte: 'Tout le monde a besoin d\'argent, et tout le monde surveille tout le monde.', pots: 0.6, expo: 1.15 },
     { id: 'fisc', nom: 'Contrôles fiscaux', texte: 'Un homme en gris compte les clients de la laverie. Il en est à deux.', cap: 0.7 },
-    { id: 'festival', nom: 'Festival', texte: 'Des semaines de musique. Les clients viennent de loin et ne dorment pas.', clients: 1.5, m: { nuit: 1.2 } },
-    { id: 'canicule', nom: 'Canicule', texte: 'Personne ne sort avant vingt heures. Ensuite, personne ne rentre.', m: { rue: 0.85, nuit: 1.25 } },
+    { id: 'festival', mois: [4, 5, 6], nom: 'Festival', texte: 'Des semaines de musique. Les clients viennent de loin et ne dorment pas.', clients: 1.5, m: { nuit: 1.2 } },
+    { id: 'canicule', mois: [5, 6], nom: 'Canicule', texte: 'Personne ne sort avant vingt heures. Ensuite, personne ne rentre.', m: { rue: 0.85, nuit: 1.25 } },
     { id: 'autre', nom: 'Le procès d\'un autre', texte: 'Toute la police est au tribunal, à regarder quelqu\'un qui n\'est pas toi.', expo: 0.75 },
     { id: 'vitrines', nom: 'Vitrines pleines', texte: 'Les magasins débordent. Les serrures, elles, datent.', m: { casse: 1.3 } },
-    { id: 'tempete', nom: 'Tempête', texte: 'Rien n\'entre au port, et rien n\'en sort.', m: { contrebande: 0.7 }, expo: 0.85 },
+    { id: 'tempete', mois: [9, 10, 11, 0], nom: 'Tempête', texte: 'Rien n\'entre au port, et rien n\'en sort.', m: { contrebande: 0.7 }, expo: 0.85 },
     { id: 'visite', nom: 'Visite officielle', texte: 'On repeint les murs, on vide les rues, on sourit aux fenêtres.', clients: 0.5, expo: 1.25 },
     { id: 'krach', nom: 'Krach', texte: 'Des messieurs très bien vendent leur montre. Les faussaires vendent la même.', m: { cols: 0.75, faux: 1.25 } },
     { id: 'panne', nom: 'Lignes en panne', texte: 'La moitié de la ville ne répond plus. Les secrets se reposent.', m: { cyber: 0.6 }, risque: 0.8 },
@@ -31,25 +31,25 @@
     { id: 'niveaux', rang: 0, sur: () => 12, lire: (S) => S.faits.niveaux, texte: (n) => `Acheter ${n} niveaux d'affaires` },
     { id: 'appels', rang: 0, sur: () => 3, lire: (S) => S.faits.appels, texte: (n) => `Répondre à ${n} appels` },
     { id: 'passants', rang: 0, sur: () => 4, lire: (S) => S.croises, texte: (n) => `Parler à ${n} passants dans la rue` },
-    { id: 'calme', rang: 1, sur: () => 15, lire: (S) => S.faits.calme, texte: (n) => `Passer ${n} jours avec moins de 45 de chaleur` },
+    { id: 'calme', rang: 1, sur: () => 15, lire: (S) => S.faits.calme, texte: (n) => `Rester ${n} minutes sous 45 de chaleur` },
     { id: 'patrons', rang: 1, sur: () => 3, lire: (S) => S.faits.patrons, texte: (n) => `Négocier ${n} fois avec un patron`, si: (S, o) => o.patrons(S) },
     { id: 'chantier', rang: 1, sur: () => 1, lire: (S) => S.faits.chantiers, texte: () => 'Terminer un chantier' },
     { id: 'coup', rang: 2, sur: () => 2, lire: (S) => S.coupsReussis, texte: (n) => `Réussir ${n} coups` },
     { id: 'prime', rang: 2, sur: () => 1, lire: (S) => S.faits.primes, texte: () => 'Verser une prime à un lieutenant', si: (S) => Object.keys(S.hommes).length > 0 },
-    { id: 'zone', rang: 2, sur: () => 1, lire: (S) => S.faits.zones, texte: () => 'Prendre ou acheter une zone', si: (S) => S.zones.some((z) => z.o !== 'moi') },
+    { id: 'zone', rang: 2, sur: () => 1, lire: (S) => S.faits.zones, texte: () => 'Prendre ou acheter une zone', si: (S, o) => o.zone(S) },
     { id: 'clan', rang: 3, sur: () => 2, lire: (S) => S.faits.cadeaux, texte: (n) => `Faire ${n} cadeaux à un clan ou à un fournisseur` },
-    { id: 'contrat', rang: 5, sur: () => 1, lire: (S) => S.contratsFaits, texte: () => 'Remplir un contrat' },
+    { id: 'contrat', rang: 4, sur: () => 1, lire: (S) => S.contratsFaits, texte: () => 'Remplir un contrat' },
   ];
   const tache = (id) => TACHES.find((x) => x.id === id);
 
-  function creer({ V, D, noter, ref, gagnerPropre, instruire, patronAttend, FACADES }) {
-    const outils = { patrons: (S) => FACADES.some((f) => patronAttend(S, f.id)) };
+  function creer({ V, D, noter, ref, gagnerPropre, instruire, patronAttend, zonePrenable, FACADES }) {
+    const outils = { zone: zonePrenable, patrons: (S) => FACADES.some((f) => patronAttend(S, f.id)) };
     // ---- La date : on part du 4 janvier de l'année de la ville.
     const date = (S) => new Date(Date.UTC(V[S.ville].annee, 0, 4) + Math.floor(S.jours) * 864e5);
 
     // ---- L'air du temps
     const air = (S) => (S.air ? PLEINS[S.air.id] : NEUTRE);
-    const possibles = (S) => AIRS.filter((a) => a.id !== S.dernierAir && (!a.m || Object.keys(a.m).every((m) => D.MILIEUX.findIndex((x) => x.id === m) <= S.rang)));
+    const possibles = (S) => AIRS.filter((a) => a.id !== S.dernierAir && (!a.mois || a.mois.includes(date(S).getUTCMonth())) && (!a.m || Object.keys(a.m).every((m) => D.MILIEUX.findIndex((x) => x.id === m) <= S.rang)));
     function souffler(S, rng) {
       if (S.air && S.jours >= S.air.fin) { S.dernierAir = S.air.id; S.air = null; S.prochainAir = S.jours + 8 + rng() * 14; }
       if (S.air || Math.max(S.rang, S.rangMax) < DEPUIS || S.jours < S.prochainAir) return;

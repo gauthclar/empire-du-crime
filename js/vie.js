@@ -5,7 +5,7 @@
   const A = typeof module !== 'undefined' && module.exports ? require('./allures.js') : racine.Allures;
   const DUREE = 18, AMI = 3; // secondes devant toi ; caresses avant que le chien reste
 
-  function creer({ revenuBase, gainDeal, gagner, chauffer, instruire, noter, prix, fidelite, niv }) {
+  function creer({ revenuBase, gainDeal, gagner, chauffer, instruire, noter, prix, fidelite, niv, deVille }) {
     const debit = (S) => Math.max(revenuBase(S), 0.7 * prix(S)); // une seconde de recettes : l'étalon des petits montants, même au tout début
     const loin = (S) => Math.max(S.rang, S.rangMax);
 
@@ -41,31 +41,51 @@
     // qui : un look d'Allures, 'passant', ou un objet dessiné par la scène (billet, chien). p : chances de réussite.
     const RENCONTRES = [
       { id: 'billet', objet: 'billet', nom: 'Un billet par terre', poids: 3, choix: [{ nom: 'Le ramasser', pose: 'penche', ok: (S) => ({ argent: 2 * gainDeal(S), r: 'Par terre, l\'argent n\'a pas de propriétaire. Juste un pied dessus.' }) }] },
-      { id: 'client', qui: 'passant', nom: 'Un client pressé', poids: 3, dit: 'T\'as quelque chose ? Vite, mon train part dans quatre minutes.', choix: [
+      { id: 'client', qui: 'passant', nom: 'Un client pressé', poids: 3, dit: 'T\'as quelque chose ? Vite, mon train part dans quatre minutes.', ages: [[3, 'J\'ai raté mon train, l\'autre jour. J\'en ai profité pour rester quelques mois.'], [6, 'C\'est moi qui conduis le train, maintenant. Il attendra.']], choix: [
         { nom: 'Le servir tout de suite', pose: 'tend', ok: (S) => ({ argent: 6 * gainDeal(S), r: 'Il n\'a pas recompté. Il n\'a pas eu son train non plus.' }) },
         { nom: 'Doubler le prix', pose: 'pointe', p: 0.5, ok: (S) => ({ argent: 12 * gainDeal(S), r: 'Il a payé. Le manque négocie très mal.' }), ko: () => ({ chaleur: 2, r: 'Il s\'en va en racontant tout, et très fort.' }) }] },
-      { id: 'civil', qui: 'civil', nom: 'Un homme et son journal', poids: 2, quand: (S) => S.chaleur >= 15, dit: 'Son journal date de mardi. Ses chaussures sont celles d\'un policier.', choix: [
+      { id: 'civil', qui: 'civil', nom: 'Un homme et son journal', poids: 2, quand: (S) => S.chaleur >= 15, dit: 'Son journal date de mardi. Ses chaussures sont celles d\'un policier.', ages: [[5, 'Même journal, même mardi. Il a pris du galon, et du ventre.'], [8, 'Il est à la retraite. Il revient par habitude. Il a gardé les chaussures.']], choix: [
         { nom: 'Changer de trottoir', pose: 'profil', ok: () => ({ chaleur: -3, r: 'Il a tourné la page. Toi aussi.' }) },
         { nom: 'Lui offrir un café', pose: 'tend', p: 0.6, ok: () => ({ chaleur: -8, r: 'Deux sucres. Il a oublié pourquoi il était là.' }), ko: () => ({ chaleur: 6, r: 'Il a gardé le gobelet. Pour les empreintes, il a dit.' }) }] },
-      { id: 'photographe', qui: 'photographe', nom: 'Un photographe', poids: 2, rang: 1, quand: (S) => S.dossier >= 3, dit: 'Il vise la façade derrière toi. Il a surtout toi dans le cadre.', choix: [
+      { id: 'photographe', qui: 'photographe', nom: 'Un photographe', poids: 2, rang: 1, quand: (S) => S.dossier >= 3, dit: 'Il vise la façade derrière toi. Il a surtout toi dans le cadre.', ages: [[4, 'Il vise la façade. Il te demande quand même de sourire, pour la façade.']], choix: [
         { nom: 'Racheter la pellicule', pose: 'tend', ok: (S) => ({ argent: -Math.min(S.sale, 40 * debit(S)), dossier: -2, r: 'Trente-six poses, dont trente-quatre de toi. Il en vendait à qui ?' }) },
         { nom: 'Prendre la pose', pose: 'croises', ok: () => ({ clients: 8, dossier: 1, r: 'De profil, tu as l\'air de quelqu\'un qu\'on ne vole pas.' }) }] },
-      { id: 'dame', qui: 'dame', nom: 'Une dame et ses courses', poids: 2, dit: 'Quatre étages, et l\'ascenseur est mort avant mon mari.', choix: [
-        { nom: 'Porter ses courses', pose: 'penche', ok: () => ({ chaleur: -3, r: 'Elle dira à tout l\'immeuble que tu es quelqu\'un de bien.' }) }] },
-      { id: 'touriste', qui: 'touriste', nom: 'Quelqu\'un d\'égaré', poids: 2, dit: 'Excuse me, the old town? Le guide dit de ne surtout pas s\'arrêter ici.', choix: [
+      { id: 'dame', qui: 'dame', nom: '{dame} et ses courses', poids: 2, dit: 'Quatre étages, et l\'ascenseur est mort avant mon mari.', ages: [[3, 'Toujours quatre étages. Vous, vous avez pris du galon.'], [5, 'On me dit que l\'immeuble est à vous. Alors, cet ascenseur ?'], [8, 'L\'ascenseur est neuf. Je monte à pied, par respect pour mon mari.']], choix: [
+        { nom: 'Porter ses courses', pose: 'penche', ok: (S) => ({ ...(S.chaleur < 3 ? { clients: 4 } : { chaleur: -3 }), r: 'Elle dira à tout l\'immeuble que tu es quelqu\'un de bien.' }) }] },
+      { id: 'touriste', qui: 'touriste', nom: 'Quelqu\'un d\'égaré', poids: 2, dit: 'Excuse me, the old town? Le guide dit de ne surtout pas s\'arrêter ici.', ages: [[4, 'Le guide a changé : vous êtes passé de « à éviter » à « incontournable ». Et la vieille ville, c\'est où ?'], [8, 'Je reviens chaque année. La vieille ville a bougé, ou c\'est vous qui l\'avez déplacée ?']], choix: [
         { nom: 'Montrer le chemin', pose: 'pointe', ok: (S) => ({ argent: 3 * gainDeal(S), r: 'Un pourboire, et une photo de toi dans un album très loin d\'ici.' }) },
         { nom: 'Vendre un plan « officiel »', pose: 'tend', p: 0.7, ok: (S) => ({ argent: 9 * gainDeal(S), r: 'Le plan est faux, mais la rue est belle.' }), ko: () => ({ chaleur: 4, r: 'L\'office du tourisme est juste en face.' }) }] },
-      { id: 'musicien', qui: 'musicien', nom: 'Un musicien de rue', poids: 2, dit: 'Je joue juste, je joue fort, et je ne vois jamais rien.', choix: [
+      { id: 'musicien', qui: 'musicien', nom: 'Un musicien de rue', poids: 2, dit: 'Je joue juste, je joue fort, et je ne vois jamais rien.', ages: [[4, 'J\'ai écrit une chanson sur vous. Elle n\'a pas de paroles, par prudence.'], [7, 'Le Conservatoire m\'a pris. Quelqu\'un avait parlé au directeur. Merci, ou pardon.']], choix: [
         { nom: 'Mettre un billet dans l\'étui', pose: 'tend', ok: (S) => ({ argent: -Math.min(S.sale, 4 * debit(S)), clients: 6, r: 'Les gens s\'arrêtent pour écouter. Certains achètent.' }) },
         { nom: 'Lui demander de jouer plus loin', pose: 'pointe', ok: () => ({ chaleur: -2, r: 'Il a pris la rue d\'à côté. Le silence est revenu, les regards sont partis.' }) }] },
       { id: 'chien', objet: 'chien', nom: 'Un chien sans collier', poids: 3, quand: (S) => S.chien.n < AMI, dit: 'Il te regarde comme si tu étais une saucisse.', choix: [
         { nom: 'Le caresser', pose: 'penche', ok: (S) => ({ chien: 1, r: S.chien.n + 1 >= AMI ? 'Cette fois, il te suit. Tu as un chien.' : 'Il remue la queue, puis repart à ses affaires. Il reviendra.' }) }] },
+      // Ceux qui ne viennent que voir quelqu'un d'important.
+      { id: 'civil2', qui: 'civil', nom: 'Le même homme, un autre journal', poids: 2, rang: 4, quand: (S) => S.chaleur >= 35, dit: 'Cette fois, le journal est du jour. Les chaussures, elles, n\'ont pas changé.', choix: [
+        { nom: 'Lui offrir des chaussures', pose: 'tend', ok: (S) => ({ argent: -Math.min(S.sale, 12 * debit(S)), chaleur: -9, r: 'Du quarante-trois. Il est parti les essayer, dans l\'autre sens.' }) },
+        { nom: 'Lire par-dessus son épaule', pose: 'penche', p: 0.5, ok: () => ({ dossier: -3, r: 'Page 4, ton nom, souligné. Tu as emprunté la page.' }), ko: () => ({ chaleur: 6, r: 'Il a tourné la page lentement. Pour que tu suives.' }) }] },
+      { id: 'debutant', qui: 'passant', nom: 'Quelqu\'un en costume trop neuf', poids: 2, rang: 4, dit: 'Je sors d\'une école de commerce. J\'ai une lettre de motivation. C\'est ici, l\'entretien ?', choix: [
+        { nom: 'Lire la lettre', pose: 'recoit', ok: () => ({ clients: 8, r: 'Trois fautes, beaucoup d\'ambition. Tes clients sont maintenant dans un tableau.' }) },
+        { nom: 'L\'orienter vers une banque', pose: 'pointe', ok: () => ({ chaleur: -4, r: 'Embauché. Il dit que c\'est pareil, en plus chauffé.' }) }] },
+      { id: 'page12', qui: 'touriste', nom: 'Quelqu\'un avec un guide', poids: 2, rang: 5, dit: 'You are page twelve! Entre la cathédrale et le marché aux poissons.', choix: [
+        { nom: 'Signer la page', pose: 'tend', ok: () => ({ clients: 10, dossier: 1, r: 'Trois étoiles : « mérite le détour, avec prudence ».' }) },
+        { nom: 'Arracher la page', pose: 'pointe', ok: (S) => ({ argent: -Math.min(S.sale, 6 * debit(S)), dossier: -2, r: 'Tu lui as payé un guide neuf. Celui des plages.' }) }] },
+      { id: 'photo2', qui: 'photographe', nom: 'Un photographe, sans pellicule', poids: 1, rang: 6, quand: (S) => S.dossier >= 20, dit: 'Il ne vend plus de photos de toi. Il voudrait juste en garder une.', choix: [
+        { nom: 'Poser une dernière fois', pose: 'croises', ok: () => ({ clients: 10, dossier: 1, r: 'Tu as fermé les yeux. Il a dit que c\'était mieux.' }) },
+        { nom: 'Le prendre en photo, lui', pose: 'pointe', ok: () => ({ dossier: -2, r: 'Il n\'aime pas ça. Vous vous comprenez, maintenant.' }) }] },
+      { id: 'main', qui: 'passant', nom: 'Quelqu\'un qui baisse la tête', poids: 3, rang: 8, dit: 'On m\'a dit de t\'embrasser la main. Et de ne pas demander pourquoi.', choix: [
+        { nom: 'Tendre la main', pose: 'recoit', ok: () => ({ clients: 12, r: 'Il a compté tes doigts au passage. Tout le monde le fait.' }) },
+        { nom: 'Lui trouver du travail', pose: 'pointe', ok: () => ({ chaleur: -5, r: 'Il commence lundi. Il ne sait pas quoi. Toi non plus.' }) }] },
     ];
+    // Les mêmes gens vieillissent avec toi : ce qu'ils disent suit ton grade.
+    const dire = (S, d) => ((d.ages || []).filter(([r]) => S.rang >= r).pop() || [0, d.dit])[1];
+    const titre = (S, d) => deVille(S, d.nom);
     const def = (id) => RENCONTRES.find((x) => x.id === id);
     const possibles = (S) => RENCONTRES.filter((x) => (x.rang || 0) <= loin(S) && (!x.quand || x.quand(S)) && x.id !== S.derniereRencontre);
     function croiser(S, rng) {
       const l = possibles(S); let x = rng() * l.reduce((s, r) => s + r.poids, 0), r = l[l.length - 1];
       for (const y of l) { x -= y.poids; if (x < 0) { r = y; break; } }
+      if (!S.croises && !S.derniereRencontre) r = def('dame'); // la toute première : elle donne le ton de la rue
       S.rencontre = { id: r.id, fin: S.t + DUREE, cle: Math.floor(rng() * 1e6) }; S.derniereRencontre = r.id;
     }
     const suivante = (S, rng) => { S.rencontre = null; S.prochaineRencontre = S.t + 100 + rng() * 100; };
@@ -138,7 +158,7 @@
       // Personne dans la rue tant qu'on n'est personne ; et on ne te dérange pas pendant un appel ou une attaque.
       if (!S.rencontre && S.t >= S.prochaineRencontre) { if (!niv(S, 'rue0') && !loin(S) || S.evenement || S.attaque) S.prochaineRencontre = S.t + 10; else croiser(S, rng); }
     }
-    const neuf = () => ({ look: A.depart(), chien: { n: 0, nom: '' }, gestes: {}, rencontre: null, derniereRencontre: '', prochaineRencontre: 75, croises: 0 });
+    const neuf = () => ({ look: A.depart(), chien: { n: 0, nom: '' }, gestes: {}, rencontre: null, derniereRencontre: '', prochaineRencontre: 20, croises: 0 });
     // Ce qui vient d'une sauvegarde : on ne garde que ce qui a un sens.
     function valider(S, o) {
       const num = (x) => Number.isFinite(x) && x >= 0, c = o.chien && typeof o.chien === 'object' ? o.chien : {};
@@ -147,7 +167,7 @@
       S.gestes = Object.fromEntries(Object.entries(S.gestes).filter(([id, t]) => (g(id) || id === 'chien') && num(t) && t <= S.t + 900));
       S.rencontre = null; S.prochaineRencontre = Math.min(S.prochaineRencontre, S.t + 200);
     }
-    return { GESTES, RENCONTRES, DUREE, AMI, PAR_POINT, gestes, attente, refus, geste: g, faire, def, issue, croiser, repondre, retenir, aChien, caresser, style, coutObjet, acheterObjet, porter, pensee, parole, passer, neuf, valider };
+    return { GESTES, RENCONTRES, DUREE, AMI, PAR_POINT, gestes, attente, refus, geste: g, faire, def, dire, titre, issue, croiser, repondre, retenir, aChien, caresser, style, coutObjet, acheterObjet, porter, pensee, parole, passer, neuf, valider };
   }
   const X = { creer };
   if (typeof module !== 'undefined' && module.exports) module.exports = X;

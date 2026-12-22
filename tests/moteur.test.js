@@ -92,12 +92,32 @@ test('menacer : gratuit, mais un raté braque le patron et laisse des traces', (
 });
 
 test('fournisseurs : la confiance paie, s\'use sans jamais couper seule, et se perd par la force', () => {
-  const S = riche(4); S.fournisseurs = {}; const base = M.effetMarche(S, 'gain');
+  const S = riche(5); S.fournisseurs = {}; const base = M.effetMarche(S, 'gain');
   M.gererFournisseur(S, 'herbe', 'cadeau', oui); assert.ok(M.effetMarche(S, 'gain') > base);
   assert.ok(M.gererFournisseur(S, 'herbe', 'negocier', oui).reussi); assert.equal(M.gererFournisseur(S, 'herbe', 'negocier', oui), null, 'il faut attendre');
   for (let i = 0; i < 400; i++) M.tick(S, 60, () => 0.5); assert.equal(S.fournisseurs.herbe.rel, 35); assert.ok(!M.coupe(S, 'herbe'));
   assert.equal(M.gererFournisseur(S, 'herbe', 'menacer', oui).reussi, false); assert.ok(M.coupe(S, 'herbe')); assert.equal(M.effetMarche(S, 'gain'), 0);
   S.sale = S.propre = 1e30; M.gererFournisseur(S, 'herbe', 'changer', oui); assert.ok(!M.coupe(S, 'herbe')); assert.equal(S.fournisseurs.herbe.marge, 0);
+});
+
+test('deux fournisseurs ne portent jamais le même surnom, même après un changement', () => {
+  const noms = (S) => M.D.PRODUITS.map((p) => M.fournisseur(S, p.id).nom); let vus = new Set();
+  M.D.VILLES.forEach((v) => { for (let g = 1; g <= 30; g++) { const S = M.nouveau(); S.ville = v.id; S.generation = g; assert.equal(new Set(noms(S)).size, 6, noms(S).join(', ')); noms(S).forEach((n) => vus.add(n));
+    for (let k = 1; k < 64; k++) { M.D.PRODUITS.forEach((p, i) => { S.fournisseurs[p.id] = { rel: 50, marge: 0, no: k >> i & 1, pret: 0 }; }); assert.equal(new Set(noms(S)).size, 6, noms(S).join(', ')); } } });
+  assert.equal(vus.size, 12, 'tous les surnoms servent');
+  const S = riche(5), avant = M.fournisseur(S, 'herbe').nom; assert.ok(M.gererFournisseur(S, 'herbe', 'changer', oui).reussi); assert.notEqual(M.fournisseur(S, 'herbe').nom, avant);
+});
+
+test('les fournisseurs se gèrent au grade 5, sauf pour qui les gérait déjà au grade 4 dans une version d\'avant', () => {
+  const S = riche(4); S.produits.shit = 1; M.tick(S, 1, () => 0.5); assert.ok(!M.ouvert(S, 'fournisseurs')); assert.deepEqual(S.fournisseurs, {}); assert.ok(M.ouvert(riche(5), 'fournisseurs'));
+  // Un fournisseur fâché ne livre plus rien : sans sa fiche, cette partie n'aurait aucun moyen de le calmer avant le grade 5.
+  const O = M.charger(JSON.stringify({ ...S, fournisseurs: { shit: { rel: 10, marge: 1, no: 0, pret: 0 } } })); assert.ok(M.coupe(O, 'shit')); assert.ok(M.ouvert(O, 'fournisseurs')); assert.ok(M.gererFournisseur(O, 'shit', 'cadeau', oui).reussi); assert.ok(!M.coupe(O, 'shit'));
+  assert.ok(M.ouvert(O, 'contrats')); O.rang = O.rangMax = 3; assert.ok(!M.ouvert(O, 'fournisseurs'));
+});
+
+test('un nom de zone ou d\'affaire n\'est jamais sujet d\'un verbe : « Les Tours change de mains », « Guetteurs rapporte »', () => {
+  const dossier = require('node:path').join(__dirname, '..', 'js'), fs = require('node:fs');
+  for (const f of fs.readdirSync(dossier)) assert.doesNotMatch(fs.readFileSync(dossier + '/' + f, 'utf8'), /(\$\{nom\}|\{zone\}) (est|a|rapporte|change|passe|tient|tombe|devient)\s/, f);
 });
 
 test('une sauvegarde d\'avant les patrons garde ses commerces', () => {
@@ -143,6 +163,10 @@ test('la prison remet presque tout à zéro mais garde contacts et fidèles', ()
   assert.equal(M.retour(N), M.EQ.retour); assert.ok(M.EQ.retour > 1); assert.equal(N.generation, 1); assert.ok(N.jours >= S.jours + 700, 'deux ans ont passé');
 });
 
+test('les alliés de promenade multiplient par 2,1 au lieu de 1,5, mais seulement jusqu\'à l\'ancien grade', () => {
+  const sortir = (choix) => { const S = riche(5); toutDecider(S); S.justice = 'cellule'; return M.purger(S, choix, non); }, N = sortir('allies'), T = sortir('droit');
+  assert.ok(Math.abs(M.retour(N) - 2.1) < 1e-9); assert.ok(Math.abs(M.retour(T) - 1.5) < 1e-9); N.rang = N.ancienRang; assert.equal(M.retour(N), 1);
+});
 test('plaider coupable garde plus de contacts, être relaxé garde l\'empire', () => {
   const S = riche(3); S.contacts = { agent: 8 }; S.justice = 'proces';
   M.plaider(S, 'coupable', oui); assert.equal(M.restes(S).contacts.agent, 6);

@@ -87,7 +87,7 @@
       if (d.objet) { repondre(0); return; } // un billet se ramasse, un chien se caresse
       if (menu() && ouvert.qui === 'rencontre') { fermer(true); return; }
       V.retenir(S); Sc.repond('rencontre', 2400);
-      ouvrir('rencontre', { titre: d.nom, texte: d.dit, clavier, options: [...d.choix.map((c, i) => ({ nom: c.nom, suites: suites(c), agir: () => repondre(i) })), { nom: 'Passer ton chemin', suites: [el('span', {}, 'Rien ne change')], agir() {} }] });
+      ouvrir('rencontre', { titre: V.titre(S, d), texte: V.dire(S, d), clavier, options: [...d.choix.map((c, i) => ({ nom: c.nom, suites: suites(c), agir: () => repondre(i) })), { nom: 'Passer ton chemin', suites: [el('span', {}, 'Rien ne change')], agir() {} }] });
     }
     function repondre(i) {
       const S = etat(), d = V.def(S.rencontre.id), c = d.choix[i], r = V.repondre(S, i, rng); if (!r) return;
@@ -146,7 +146,7 @@
       // cinq fois par seconde : textes, et ce qui n'a plus lieu d'être se referme
       maj() {
         const S = etat(), nom = (b, t) => { if (b.getAttribute('aria-label') !== t) b.setAttribute('aria-label', t); };
-        nom(B.heros, `${S.look.nom || 'Ton personnage'} : que faire ?`); nom(B.chien, `Caresser ${S.chien.nom || 'ton chien'}`); if (S.rencontre) nom(B.rencontre, V.def(S.rencontre.id).nom);
+        nom(B.heros, `${S.look.nom || 'Ton personnage'} : que faire ?`); nom(B.chien, `Caresser ${S.chien.nom || 'ton chien'}`); if (S.rencontre) nom(B.rencontre, V.titre(S, V.def(S.rencontre.id)));
         if (!ouvert) return; if (ouvert.S !== S || S.justice && !ouvert.mot || menu() && (S.evenement || S.descente) || ouvert.qui === 'rencontre' && (!S.rencontre || S.rencontre.cle !== ouvert.cle) || M.H[ouvert.qui] && !S.hommes[ouvert.qui]) { fermer(); return; }
         ouvert.majs.forEach((f) => f());
       } };

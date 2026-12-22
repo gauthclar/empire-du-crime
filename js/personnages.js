@@ -45,8 +45,9 @@
     canne: { bd: [20, -26], bg: [-9, 10] },
     assis: { assis: 1, bg: [-14, 50], bd: [14, -50], torse: 4, tete: 5, haut: -0.4 },
   };
-  const pose = (nom) => { const p = { ...REPOS, ...(POSES[nom] || {}) }; p.bg = [p.bg[0], p.bg[1], p.bg[2] ?? 1, p.bg[3] ?? 1]; p.bd = [p.bd[0], p.bd[1], p.bd[2] ?? 1, p.bd[3] ?? 1]; return p; };
   const copie = (p) => ({ ...p, bg: [...p.bg], bd: [...p.bd], jg: [...p.jg], jd: [...p.jd] });
+  // Toujours une copie : une pose partagée ferait marcher sur place tous ceux qui attendent.
+  const pose = (nom) => { const p = copie({ ...REPOS, ...(POSES[nom] || {}) }); [p.bg, p.bd].forEach((b) => { b[2] ??= 1; b[3] ??= 1; }); return p; };
   // Rapproche une pose d'une autre ; k = part du chemin parcourue.
   function vers(p, q, k) {
     for (const c in REPOS) { if (Array.isArray(REPOS[c])) for (let i = 0; i < REPOS[c].length; i++) p[c][i] += ((q[c][i] ?? 1) - p[c][i]) * k; else p[c] += ((q[c] ?? REPOS[c]) - p[c]) * k; }

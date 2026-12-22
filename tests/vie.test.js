@@ -15,6 +15,11 @@ test('les gestes : effet immédiat, puis un temps de repos ; impossibles quand i
   S.justice = 'cellule'; S.t += 500; assert.equal(V.faire(S, 'saluer', oui), null);
 });
 
+test('la première à s\'arrêter est toujours la vieille dame, dans la demi-minute, et l\'aider sert à quelque chose', () => {
+  for (const hasard of [0, 0.5, 0.9999]) { const S = M.nouveau(); S.affaires.rue0 = 1; for (let t = 0; t < 30 && !S.rencontre; t++) { S.t++; V.passer(S, 1, () => hasard); } assert.ok(S.rencontre, 'personne'); assert.equal(S.rencontre.id, 'dame'); }
+  const S = etat(), aide = V.def('dame').choix.find((c) => c.nom === 'Porter ses courses'); assert.equal(V.issue(S, aide, true).chaleur, -3); S.chaleur = 0; assert.ok(V.issue(S, aide, true).clients > 0, 'rien à refroidir : elle parle de toi');
+});
+
 test('les rencontres : elles passent, on peut les ignorer sans rien perdre', () => {
   const S = etat(); S.prochaineRencontre = 0; V.passer(S, 1, oui); assert.ok(S.rencontre); const { id } = S.rencontre, photo = JSON.stringify([S.sale, S.chaleur, S.dossier]);
   S.t = S.rencontre.fin; V.passer(S, 1, oui); assert.equal(S.rencontre, null); assert.equal(JSON.stringify([S.sale, S.chaleur, S.dossier]), photo); assert.ok(S.prochaineRencontre >= S.t + 50);

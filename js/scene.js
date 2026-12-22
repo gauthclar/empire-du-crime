@@ -8,7 +8,7 @@
   const $ = (id) => document.getElementById(id), borne = (a, x, b) => Math.max(a, Math.min(b, x)), alea = (a, b) => a + Math.random() * (b - a), un = (l) => l[Math.floor(Math.random() * l.length)];
   const calme = matchMedia('(prefers-reduced-motion: reduce)');
   const RUE0 = -120, RUE1 = 640, PAS = 56, BASE = -27, LOIN = 0.3, MI = 0.66, HAUT = 92; // BASE : pied des boutiques ; LOIN, MI : tailles des gens au fond et au bord du trottoir
-  const LAMPES = [-113, 55, 223, 391, 559], POSTES = [111, 167, 279, 335, 447, 503, 590, -62]; // entre deux boutiques : lampadaires, et lieutenants
+  const LAMPES = [-113, 55, 223, 391, 559], POSTES = [111, 167, 279, 335, 447, 503, 628, -62]; // entre deux boutiques : lampadaires, et lieutenants
 
   let cv, ctx, W = 0, HT = 0, dens = 1, plafond = 2, u = 3, sol = 0, vue = 190, large = true, visible = true, polices = 0;
   let Pal = null, L = null, villePal = '', cam = null, prec = 0, partie = null, vu = {}, menuOuvert = false, cadence = 33, lent = 0, images = 0;
@@ -26,7 +26,7 @@
   }
   function init(canvas) {
     cv = canvas; ctx = cv.getContext('2d'); const o = new ResizeObserver(tailler); o.observe(cv); o.observe($('pied')); tailler();
-    document.fonts.ready.then(() => { polices++; });
+    document.fonts.load('17px Shrikhand').then(() => { polices++; }, () => {}); // les enseignes se redessinent dès que leur police est là
     new IntersectionObserver((l) => { visible = l[l.length - 1].isIntersecting; }).observe(cv);
   }
   // De la fin du jour à la nuit et retour en cinq minutes, par paliers pour ne pas tout redessiner à chaque image.
@@ -42,9 +42,12 @@
     const l = W + 0.05 * (RUE1 - RUE0) * u, y0 = sol + BASE * u, c = preparer(ciel, l, sol), e = Math.max(1.14, (l / u + 24) / 330);
     D.ciel(c, l, sol, y0, u, L, S.ville); c.translate(l * 0.5, y0); c.scale(u * e, u * e); D.PAYSAGES[S.ville](c, L);
   }
+  // Les grands projets : où ils poussent, et où en est chacun (0 rien, 1 à 9 en travaux, 10 bâti).
+  const LIEUX = { port: 96, hopital: 122, tour: 150, stade: 187 }, ECART = 60; // au téléphone, plus à droite : pas sous les chiffres
+  const etape = (S, id) => { if (S.projets[id]) return 10; const x = S.chantiers.find((k) => k.quoi === 'projet' && k.id === id); return x ? borne(1, Math.ceil(9 * (1 - (x.fin - S.t) / x.duree)), 9) : 0; };
   function peindreRangs(S) {
     const l = W + 0.13 * (RUE1 - RUE0) * u, h = 170 * u, c = preparer(rangs, l, h); c.translate(0, h); c.scale(u, u);
-    for (let m = Math.min(7, S.rang); m >= 0; m--) D.rangee(c, m, S.ville, L, 0, l / u, Math.min(1, M.niveauMilieu(S, M.D.MILIEUX[m].id) / 200));
+    for (let m = Math.min(7, S.rang); m >= 0; m--) { D.rangee(c, m, S.ville, L, 0, l / u, Math.min(1, M.niveauMilieu(S, M.D.MILIEUX[m].id) / 200)); if (m === 1) for (const id of Object.keys(LIEUX)) if (etape(S, id)) D.projet(c, id, LIEUX[id] + (large ? 0 : ECART), L, etape(S, id)); }
   }
   function peindreRue(S) {
     const l = RUE1 - RUE0, c = preparer(rue, l * u, (HAUT + 26) * u); c.translate(-RUE0 * u, HAUT * u); c.scale(u, u);
@@ -64,7 +67,7 @@
   }
   function rafraichirCouches(S) {
     const niveaux = M.D.MILIEUX.map((m) => Math.floor(M.niveauMilieu(S, m.id) / 5)).join('-');
-    const faire = [[ciel, [S.ville, L.n].join(), peindreCiel], [rangs, [S.ville, L.n, S.rang, niveaux].join(), peindreRangs],
+    const faire = [[ciel, [S.ville, L.n].join(), peindreCiel], [rangs, [S.ville, L.n, S.rang, niveaux, Object.keys(LIEUX).map((id) => etape(S, id))].join(), peindreRangs],
       [rue, [S.ville, L.n, polices, S.look.nom, M.FACADES.map((f) => etat(S, f) + paliers(S.facades[f.id] || 0)), M.R.VEHICULES.map((v) => S.arsenal[v.id] || 0)].join(), peindreRue]].filter(([k, cle]) => k.cle !== cle);
     // Une seule couche refaite par image quand rien n'est urgent : pas d'à-coup.
     const urgent = faire.some(([k]) => !k.cle); (urgent ? faire : faire.slice(0, 1)).forEach(([k, cle, f]) => { f(S); k.cle = cle; });
@@ -99,9 +102,11 @@
   const H = { ...perso({}, 30), but: null, flane: 0, geste: '', finGeste: 0, humeur: '', finHumeur: 0, finParle: 0, tient: null, tour: 0.3, idee: 9000, balade: 45000, regard: 0, vise: 0.3, cle: '', bouffee: 0, pts: null };
   const maintenant = () => performance.now(), cote = () => (large ? 1 : -1);
   function habiller(S) { const cle = JSON.stringify([S.look, S.rang, S.ville, S.justice]); if (cle !== H.cle) { H.cle = cle; H.look = fini(A.heros(S)); } }
-  function geste(nom, ms, o = {}) { H.geste = nom; H.finGeste = maintenant() + ms; H.tient = o.tient || null; if (o.sens) H.sens = o.sens; if (o.humeur) humeur(o.humeur, ms); H.idee = maintenant() + ms + 6000; }
+  function geste(nom, ms, o = {}) { H.geste = nom; H.finGeste = maintenant() + ms; H.tient = o.tient ?? null; if (o.sens) H.sens = o.sens; if (o.humeur) humeur(o.humeur, ms); H.idee = maintenant() + ms + 6000; }
   function humeur(h, ms) { H.humeur = h; H.finHumeur = maintenant() + ms; }
   const parler = (ms) => { H.finParle = maintenant() + ms; };
+  // Ton coin de rue : devant ton dernier commerce, trois boutiques par coin. Tu y reviens à chaque fois que tu ouvres le jeu.
+  const coin = (S) => Math.floor(M.FACADES.reduce((i, f, k) => (S.facades[f.id] ? k : i), 0) / 3) * 3 * PAS, place = (S) => Math.min((large ? 30 : 132) + coin(S), RUE1 - vue * (large ? 0.71 : 0.2));
   const flaner = (S) => { H.flane = 1; H.but = borne(-70, H.x + un([-1, 1]) * alea(45, 130), 600); };
   function idees(S) { const l = H.look; return ['pense', 'montre', 'croises', 'hanche', ...(l.tete && !['capuche', 'roi'].includes(l.tete[0]) ? ['chapeau'] : ['front']), ...(S.rang >= 2 ? ['telephone'] : []), ...(l.bouche ? [] : ['fume']), ...(S.chaleur >= 35 ? ['profil', 'front'] : ['compte'])]; }
   const TIENT = { compte: 'billets', fume: 'cigarette', tend: 'sachet' };
@@ -116,7 +121,7 @@
     const enGeste = H.finGeste > t && !H.marche, nom = enGeste ? H.geste : S.evenement ? 'telephone' : H.look.pose || 'poches', regarde = enGeste ? 0 : H.vise - 0.3;
     H.tour += (regarde - H.tour) * Math.min(1, dt * 4);
     const h = H.finHumeur > t ? H.humeur : S.attaque ? 'colere' : S.descente || S.chaleur >= 60 || S.dossier >= 55 ? 'inquiet' : S.clients >= 8 ? 'content' : S.rang >= 4 ? 'fier' : 'calme';
-    const tient = H.marche ? null : enGeste && H.tient ? H.tient : nom === 'telephone' ? (S.ville === 'chicago' ? 'combine' : 'telephone') : TIENT[nom] || (nom === 'canne' ? 'canne' : null);
+    const tient = H.marche ? null : enGeste && H.tient !== null ? H.tient : nom === 'telephone' ? (S.ville === 'chicago' ? 'combine' : 'telephone') : TIENT[nom] || (nom === 'canne' ? 'canne' : null);
     if (vise === 'heros') anneau(c, H.x, 0.6);
     const p = H.p, avant = p.tour; p.tour = borne(-1, p.tour + H.tour, 1);
     H.pts = montrer(c, H, 0, 1, nom, t, dt, { humeur: h, parle: H.finParle > t || (S.evenement && Math.sin(t / 900) > 0.2) ? Math.abs(Math.sin(t / 75)) : 0, rx: H.tour, sueur: !!S.descente || S.chaleur >= 75, tientD: tient, tientG: null, bouche: nom === 'fume' ? null : H.look.bouche });
@@ -130,7 +135,7 @@
   function deal(S) {
     const t = maintenant(), k = renc ? -cote() : cote(); if (H.but !== null && H.flane) H.but = null;
     if (!client) { client = perso(A.passant('c' + numero++, S.ville), H.x + k * (calme.matches ? 31 : 74), { k, servi: 0, fin: 0 }); }
-    client.servi++; client.fin = t + 1500; geste('tend', 620, { tient: 'sachet', sens: client.k }); H.p.bd[0] += 9;
+    client.servi++; client.fin = t + 1500; geste('tend', 620, { tient: S.rang >= 6 ? '' : 'sachet', sens: client.k }); // les derniers grades serrent des mains H.p.bd[0] += 9;
     if (particules.length < 60 && !calme.matches) particules.push({ type: 'vol', x: client.x - client.k * 9, y: -48, x1: H.x + client.k * 4, y1: -44, t0: t, vie: 420, tour: alea(-1, 1) });
     if (client.servi >= 7) { partants.push(client); client = null; if (partants.length > 3) partants.shift(); }
   }
@@ -156,14 +161,18 @@
   // Le petit signe au-dessus de quelqu'un qui attend qu'on lui parle.
   function signe(c, x, y, t) { const e = calme.matches ? 1 : 1 + 0.07 * Math.sin(t / 240); c.save(); c.translate(x, y); c.scale(e, e); D.coins(c, '#fffaf0', -6.4, -11, 12.8, 11, 4); forme(c, '#fffaf0', 'M-2.4-.6 2.4-.6 0 3.4Z'); [-3, 0, 3].forEach((d) => rond(c, '#2a2530', d, -5.4, 1.05)); c.restore(); }
   const equipe = new Map();
+  // Le jour du sacre, toute l'équipe descend dans la rue, même ceux qui tiennent une zone ; elle remonte quand le journal est lu.
+  const AUTOUR = [40, 62, 84, 106, -36, 128, -52, 150];
   function lesHommes(c, S, t, dt) {
+    const fete = S.une === 'sacre' || S.une === 'cinq';
     M.D.HOMMES.forEach((h, i) => {
-      if (!S.hommes[h.id] || M.gestion.poste(S, h.id) >= 0) { equipe.delete(h.id); return; }
-      let n = equipe.get(h.id); if (!n) { n = perso(A.qui(h.id), POSTES[i], { salut: 0, dernier: 0 }); equipe.set(h.id, n); }
+      if (!S.hommes[h.id] || !fete && M.gestion.poste(S, h.id) >= 0) { equipe.delete(h.id); return; }
+      let n = equipe.get(h.id); if (!n) { n = perso(A.qui(h.id), fete ? H.x + cote() * 210 : POSTES[i], { salut: 0, dernier: 0 }); equipe.set(h.id, n); }
+      if (!aller(n, fete ? H.x + cote() * AUTOUR[i] : POSTES[i], 95, dt, MI)) { if (n.x > cam - 25 && n.x < cam + vue + 25) n.pts = montrer(c, n, -6.6, MI, 'repos', t, dt, { humeur: n.look.humeur }); return; }
       if (n.x < cam - 25 || n.x > cam + vue + 25) return;
       const d = Math.abs(H.x - n.x), l = S.hommes[h.id].loyaute; if (H.marche && d < 26 && t > n.dernier) { n.dernier = t + 20000; n.salut = t + 1500; }
       if (vise === h.id) anneau(c, n.x, -6.2, MI);
-      n.sens = H.x < n.x ? -1 : 1; n.pts = montrer(c, n, -6.6, MI, n.parle > t ? 'repos' : n.salut > t ? (n.look.tete ? 'chapeau' : 'salue') : n.look.pose || 'repos', t, dt, { humeur: l < 25 ? 'colere' : l < 50 ? 'calme' : n.look.humeur, parle: n.parle > t ? Math.abs(Math.sin(t / 75)) : 0, tientD: n.salut > t ? null : n.look.tientD });
+      n.sens = H.x < n.x ? -1 : 1; n.pts = montrer(c, n, -6.6, MI, n.parle > t ? 'repos' : fete && (t + n.g) % 4200 < 1700 ? 'fete' : n.salut > t ? (n.look.tete ? 'chapeau' : 'salue') : n.look.pose || 'repos', t, dt, { humeur: l < 25 ? 'colere' : l < 50 ? 'calme' : n.look.humeur, parle: n.parle > t ? Math.abs(Math.sin(t / 75)) : 0, tientD: n.salut > t ? null : n.look.tientD });
     });
   }
   function leChien(c, S, t, dt) {
@@ -240,8 +249,8 @@
 
   // ---- Ce qui vient de changer dans la partie ------------------------------
   function observer(S) {
-    const n = { rang: S.rang, rafles: S.rafles, zones: M.Z.miennes(S), hommes: Object.keys(S.hommes).length, note: S.journal[0], appel: !!S.evenement, attaque: !!S.attaque, justice: S.justice, rue: vu.rue };
-    if (partie !== S) { const neuf = partie; partie = S; vu = n; cam = null; client = renc = raid = null; guet = false; foule.length = trafic.length = partants.length = particules.length = 0; equipe.clear(); H.x = large ? 30 : 132; H.but = null; H.finGeste = 0; H.sens = cote(); if (neuf) geste('hausse', 1800); return; }
+    const n = { rang: S.rang, rafles: S.rafles, zones: M.Z.miennes(S), hommes: Object.keys(S.hommes).length, note: S.journal[0], appel: !!S.evenement, attaque: !!S.attaque, justice: S.justice, rue: vu.rue, coin: coin(S) };
+    if (partie !== S) { const neuf = partie; partie = S; vu = n; cam = null; client = renc = raid = null; guet = false; foule.length = trafic.length = partants.length = particules.length = 0; equipe.clear(); H.x = place(S); H.but = null; H.finGeste = 0; H.sens = cote(); if (neuf) geste('hausse', 1800); return; }
     if (S.justice !== vu.justice) { H.finGeste = 0; H.but = null; cam = null; }
     if (n.rafles > vu.rafles && !S.justice) descendre(S); else guetter(S);
     if (n.rang > vu.rang) feter(3600);
@@ -251,12 +260,13 @@
     else if (n.hommes > vu.hommes) geste('salue', 1500, { humeur: 'content' });
     else if (n.attaque && !vu.attaque) geste('pointe', 2200, { humeur: 'colere' });
     else if (n.note !== vu.note && n.note) humeur(n.note.ton === 'bon' ? 'content' : n.note.ton === 'mauvais' ? 'triste' : 'calme', 2600);
+    if (n.coin > vu.coin && !S.justice) { H.flane = 0; H.but = place(S); } // un commerce plus loin dans la rue : tu vas le voir
     vu = n;
   }
 
   // ---- La rue, du fond vers l'avant --------------------------------------
   function laRue(S, t, dt) {
-    const c = ctx, r = large ? 0.29 : 0.76, but = borne(RUE0, H.x - r * vue, RUE1 - vue); cam = cam === null || calme.matches ? but : cam + (but - cam) * (1 - Math.exp(-dt * 3.4)); const dx = cam - RUE0;
+    const c = ctx, r = large ? 0.29 : 0.8, but = borne(RUE0, H.x - r * vue, RUE1 - vue); cam = cam === null || calme.matches ? but : cam + (but - cam) * (1 - Math.exp(-dt * 3.4)); const dx = cam - RUE0;
     const poserCouche = (k, x, y) => { const sx = Math.max(0, x), l = Math.min(W, k.l - sx); c.drawImage(k.e, sx * dens, 0, l * dens, k.h * dens, 0, y, l, k.h); };
     poserCouche(ciel, dx * 0.05 * u, 0); poserCouche(rangs, dx * 0.13 * u, sol + BASE * u - rangs.h);
     const lx = Math.min(W * 0.62, 330), ly = large ? 300 : 210, g0 = c.createRadialGradient(0, 0, 0, 0, 0, 1); g0.addColorStop(0, L.ciel); g0.addColorStop(0.55, L.ciel + 'cc'); g0.addColorStop(1, L.ciel + '00'); voile(c, 0.8, () => { c.save(); c.scale(lx, ly); c.fillStyle = g0; c.fillRect(0, 0, 1, 1); c.restore(); });

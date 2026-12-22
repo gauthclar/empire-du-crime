@@ -1,0 +1,33 @@
+{
+"1": [
+  ["Qui recrutes-tu en premier ?","Des amis d'enfance","Des durs, sortis hier","Les habitués du café"],
+  ["Un témoin a tout vu. Que fais-tu ?","Lui payer des vacances","Lui faire peur"],
+  ["Où caches-tu l'argent ?","Chez ta grand-mère","Dans une cave du bloc"]],
+"2": [
+  ["Par où passe la marchandise ?","Par la mer","Par la route","Dans des cercueils"],
+  ["Un grossiste propose l'exclusivité.","Signer","Rester libre","Le doubler"],
+  ["Que fais-tu des téléphones ?","On n'en utilise plus","On parle en code"]],
+"3": [
+  ["Ta première boîte ouvre samedi. Quelle clientèle ?","Le beau monde","Le quartier","Les flics du secteur"],
+  ["Les frères Casta veulent la guerre.","La leur donner","Proposer un mariage","Les dénoncer"],
+  ["Qui tient ta comptabilité ?","Un vrai comptable","Toi, de tête"]],
+"4": [
+  ["La maison doit-elle tricher ?","Toujours","Jamais"],
+  ["Ton clan a besoin d'une règle.","La famille d'abord","L'argent d'abord","Le silence d'abord"],
+  ["Un juge joue gros chez toi, et perd.","Effacer sa dette","Le faire chanter","Encaisser"]],
+"5": [
+  ["Madame Encre peut tout imiter. Quoi en premier ?","Des billets","Des tableaux","Ton casier judiciaire"],
+  ["Où vis-tu, maintenant que tu es riche ?","Une villa sur la colline","Le même deux-pièces"],
+  ["Un lieutenant demande à raccrocher.","Le laisser partir en paix","Refuser"]],
+"6": [
+  ["Zéro a trouvé une porte ouverte. Laquelle ?","Celle des banques","Celle de la police","Celle des concurrents"],
+  ["On te propose de disparaître officiellement.","Mettre en scène ta mort","Rester vivant"],
+  ["Tes gains dépassent tes façades.","Ouvrir à l'étranger","Racheter une petite banque"]],
+"7": [
+  ["Le vieux parrain est malade.","Veiller à son chevet","Prendre sa place maintenant"],
+  ["Quel ministère t'intéresse ?","Les travaux publics","L'intérieur","La justice"],
+  ["Un livre sur toi va sortir.","Racheter tout le tirage","Le laisser paraître"]],
+"8": [
+  ["Tu es le parrain. Comment règnes-tu ?","Par la peur","Par les faveurs","Dans l'ombre"],
+  ["Que fais-tu des autres familles ?","Une table, des parts égales","Une seule famille"]]
+}

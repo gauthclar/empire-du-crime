@@ -104,7 +104,7 @@
   const TAILLES = { scooter: [1.5, 0], berline: [0.86, 0], camion: [0.82, 0], blinde: [0.86, 0], helico: [0.74, -6] };
   const vehicule = (ville, id, l = 84) => toile(l, l * 0.62, (c) => { const [k, dy] = TAILLES[id], e = l / 96; c.scale(e, e); c.translate(48, 54); D.voile(c, 0.25, () => P.rond(c, '#05070f', 0, 0, 40, 3)); c.scale(k, k); c.translate(0, dy); D.vehicule(c, id, ville, 0, { vol: id === 'helico' ? 1 : 0 }); }, 'vignette vehicule');
   // Une ville vue de loin, pour choisir où s'installer.
-  const vue = (ville, l = 132, h = 80) => toile(l, h, (c) => { const L = lumiere(ville, 0.12), u = l / 236; D.ciel(c, l, h, h * 0.86, u * 1.15, L, ville); c.save(); c.translate(l * 0.5, h * 0.86); c.scale(u * 1.2, u * 1.2); D.PAYSAGES[ville](c, L); c.restore(); c.save(); c.translate(0, h + 12); c.scale(u, u); for (let m = 2; m >= 0; m--) D.rangee(c, m, ville, L, 0, l / u, 0.6); c.restore(); }, 'vignette vue-ville');
+  const vue = (ville, l = 132, h = 80) => toile(l, h, (c) => { const L = lumiere(ville, 0.12), u = l / 236; D.ciel(c, l, h, h * 0.86, u * 1.15, L, ville); c.save(); c.translate(l * 0.5, h * 0.82); c.scale(u * 0.76, u * 0.76); D.PAYSAGES[ville](c, L); c.restore(); c.save(); c.translate(0, h + 12); c.scale(u, u); for (let m = 2; m >= 0; m--) D.rangee(c, m, ville, L, 0, l / u, 0.6); c.restore(); }, 'vignette vue-ville');
 
   // Quelqu'un des pieds à la tête, avec ce qu'il tient.
   const enPied = (look, h = 104, humeur, pose) => toile(h * 0.6, h, (c) => { const e = h / 116, L = { ...P.completer(look), taille: 1 }, n = pose || (look.canne ? 'canne' : look.pose) || 'repos'; c.scale(e, e); c.translate(34.8, 111); c.save(); c.globalAlpha = 0.25; P.rond(c, '#05070f', 0, 0.6, 17, 2.4); c.restore(); P.dessiner(c, L, P.pose(n), { humeur: humeur || L.humeur || 'calme', tientD: n === 'canne' ? 'canne' : null, bouche: L.bouche }); }, 'silhouette');
@@ -113,5 +113,18 @@
     const L = { ...P.completer(look), taille: 1 }, p = P.pose(quoi === 'main' ? 'montre' : 'hanche'), essai = document.createElement('canvas').getContext('2d'), pts = P.dessiner(essai, L, p, {}), m = quoi === 'main' ? pts.g || pts.d : pts.d || pts.g;
     return toile(taille, taille, (c) => { const e = taille / 26; c.scale(e, e); c.translate(13 - m[0], 12 - m[1]); P.dessiner(c, L, p, { humeur: 'calme' }); }, 'portrait');
   }
-  racine.Images = { ICONES, icone, sceau, toile, lumiere, boutique, vehicule, vue, enPied, detail, portrait: P.portrait };
+  /* Un tapissage : la même personne à quatre moments de sa vie, contre le mur gradué du commissariat. 100 unités = la taille du personnage, 1,80 m.
+     quatre : [look, humeur, pose] ; la pose « barreaux » met quelqu'un derrière les siens. haut : la hauteur du mur, en unités. */
+  const tapissage = (quatre, l, haut = 124, mur = '#1f4d5b') => toile(l, l * haut / 320, (c) => {
+    const sol = haut - 8, k = l / 320; c.scale(k, k); D.boite(c, mur, 0, 0, 320, haut);
+    c.font = '600 6.6px Archivo, sans-serif'; c.textBaseline = 'bottom';
+    for (let cm = 90; cm <= 190; cm += 10) { const y = sol - cm / 1.8, gros = cm % 20 === 0; D.boite(c, P.clair(mur, gros ? 0.3 : 0.14), 0, y, 320, gros ? 0.7 : 0.45); if (gros) { c.fillStyle = P.clair(mur, 0.55); c.fillText((cm / 100).toFixed(2).replace('.', ','), 3, y - 0.3); } }
+    D.boite(c, P.fonce(mur, 0.38), 0, sol, 320, 8); D.boite(c, P.fonce(mur, 0.2), 0, sol, 320, 1.2);
+    quatre.forEach(([look, humeur, pose], i) => {
+      const L = { ...P.completer(look), taille: 1 }, n = pose || (look.canne ? 'canne' : look.pose) || 'repos'; c.save(); c.translate(40 + i * 80, sol + 3); c.save(); c.globalAlpha = 0.3; P.rond(c, '#05070f', 0, 0.6, 17, 2.4); c.restore();
+      const m = P.dessiner(c, L, P.pose(n), { humeur, tientD: n === 'canne' ? 'canne' : null, bouche: L.bouche });
+      if (n === 'barreaux') { const e = Math.abs(m.d[0] - m.g[0]); for (let x = -1; x <= 2; x++) { D.boite(c, '#242b31', (x - 0.5) * e - 1.7, -sol - 4, 3.4, sol + 9); D.boite(c, '#56656f', (x - 0.5) * e - 1, -sol - 4, 0.9, sol + 9); } [m.g, m.d].forEach(([x, y]) => { P.rond(c, L.peau, x, y, 3.1, 3.4); [-0.6, 1.2].forEach((d) => P.trait(c, P.fonce(L.peau, 0.25), 0.6, x - 2.4, y + d, x + 2.4, y + d)); }); }
+      c.restore(); });
+  }, 'tapissage');
+  racine.Images = { ICONES, icone, sceau, toile, lumiere, boutique, vehicule, vue, enPied, tapissage, detail, portrait: P.portrait };
 })(window);

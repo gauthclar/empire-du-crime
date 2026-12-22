@@ -39,13 +39,14 @@
 
     // Un commerce rapporte plus chez toi, et se fait racketter chez un clan qui n'est pas ton allié.
     function lieu(S, f) { const o = S.zones[LIEUX[f]].o; return o === 'moi' ? 1.25 : o && !S.clans[o].allie && ouvert(S, 'clans') ? 0.6 : 1; }
-    const nomLieu = (S, f) => nomZone(S, LIEUX[f]);
+    // « au Vieux-Port », « aux Tours », « à La Friche »
+    const au = (nom) => (nom.startsWith('Le ') ? 'au ' + nom.slice(3) : nom.startsWith('Les ') ? 'aux ' + nom.slice(4) : 'à ' + nom), auLieu = (S, f) => au(nomZone(S, LIEUX[f]));
     const commerces = (i) => Object.keys(LIEUX).filter((f) => LIEUX[f] === i);
     function chute(S, i) { const h = Object.keys(S.chefs).find((x) => S.chefs[x] === i); if (h) { delete S.chefs[h]; if (S.hommes[h]) fidelite(S, h, -15); } }
 
     // ---- Contrats. ref : ce qu'on mesure au départ. tenir : réussi si rien ne casse avant la fin.
-    const clan = (id) => Z.clan(id), petit = (n) => n.replace(/^L/, 'l'), niveaux = (S) => Object.values(S.amenages).reduce((s, x) => s + x.n, 0) + S.chantiers.filter((c) => c.quoi === 'zone').length;
-    const deLa = (id) => ({ casta: 'aux frères Casta', anciens: 'aux Anciens', dockers: 'au clan des Docks' })[id];
+    const clan = (id) => Z.clan(id), niveaux = (S) => Object.values(S.amenages).reduce((s, x) => s + x.n, 0) + S.chantiers.filter((c) => c.quoi === 'zone').length;
+    const deLa = (id) => ({ casta: 'aux frères Casta', anciens: 'aux Anciens', dockers: 'aux gars des Docks' })[id];
     const CONTRATS = {
       prendre: { duree: 2400, gain: { sale: 360 }, cible: true, texte: (S, c) => `Prendre une zone ${deLa(c.cible)}`, ref: (S, c) => [Z.miennes(S), Z.zonesDe(S, c.cible)], fait: (S, c) => Z.miennes(S) > c.ref[0] && Z.zonesDe(S, c.cible) < c.ref[1] },
       coup: { duree: 1800, gain: { sale: 200 }, texte: () => 'Réussir un coup, n\'importe lequel', ref: (S) => [S.coupsReussis], fait: (S, c) => S.coupsReussis > c.ref[0] },
@@ -70,7 +71,7 @@
     const rel = (S, id, x) => { S.clans[id].rel = Math.max(-100, Math.min(100, S.clans[id].rel + x)); };
     function finir(S, ok) {
       const c = S.contrat, d = CONTRATS[c.id], g = d.gain; S.contrat = null; rel(S, c.de, ok ? 12 : -8);
-      if (!ok) { noter(S, `Contrat raté : ${petit(d.texte(S, c)).toLowerCase()}. ${clan(c.de).nom} s'en souviendront.`, 'mauvais'); return; }
+      if (!ok) { noter(S, `Contrat raté : ${d.texte(S, c).replace(/^./, (x) => x.toLowerCase())}. ${clan(c.de).nom} s'en souviendront.`, 'mauvais'); return; }
       if (g.sale) gagner(S, g.sale * revenuBase(S)); if (g.propre) S.propre += g.propre * 0.4 * revenuBase(S);
       if (g.hommes) S.troupes += g.hommes; if (g.dossier) S.dossier = Math.max(0, S.dossier - g.dossier);
       S.contratsFaits++; noter(S, `Contrat rempli. ${clan(c.de).nom} paient, et t'apprécient un peu plus.`, 'bon');
@@ -90,7 +91,7 @@
         if (d.tenir ? d.casse(S, c) : d.fait(S, c)) finir(S, !d.tenir); else if (S.t >= c.fin) finir(S, !!d.tenir); }
       if (ouvert(S, 'contrats') && S.t >= S.prochainesOffres) offrir(S, rng);
     }
-    return { a, poste, chef, libres, nommer, rappeler, effetZone, bonusLieu, total, coutAmenager, niveau, amenager, livrer, defense, lieu, nomLieu, commerces, chute, CONTRATS, offrir, accepter, valider, passer, recrueMax, nomZone, type };
+    return { a, poste, chef, libres, nommer, rappeler, effetZone, bonusLieu, total, coutAmenager, niveau, amenager, livrer, defense, lieu, auLieu, commerces, chute, CONTRATS, offrir, accepter, valider, passer, recrueMax, nomZone, type };
   }
   const X = { AMENAGEMENTS, NIVEAU_MAX, MINUTES, LIEUX, creer };
   if (typeof module !== 'undefined' && module.exports) module.exports = X;

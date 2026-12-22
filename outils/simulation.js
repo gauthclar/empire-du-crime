@@ -99,10 +99,13 @@ function acheter(S) {
   }
 }
 
+// Une réponse trop chère se refuse : il se rabat d'abord sur celles qui ne risquent rien.
+const ordre = (S, l) => [choix(S, l), ...l.map((c, i) => i).sort((a, b) => !!l[a].p - !!l[b].p)];
+
 function agir(S) {
   surveiller(S);
-  for (const d of M.decisionsEnAttente(S)) M.decider(S, d.cle, choix(S, d.choix), rng);
-  if (S.evenement) M.choisir(S, choix(S, M.defEvt(S.evenement.id).choix), rng);
+  for (const d of M.decisionsEnAttente(S)) ordre(S, d.choix).some((i) => M.decider(S, d.cle, i, rng));
+  if (S.evenement) ordre(S, M.defEvt(S.evenement.id).choix).some((i) => M.choisir(S, i, rng));
   S.taches.liste.forEach((x, i) => { if (J.encaisser(S, i)) bilan.taches++; });
   S.part = S.rang >= 1 ? 0.6 : 0.4;
   M.monter(S); investir(S); conquerir(S);

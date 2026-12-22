@@ -6,7 +6,7 @@
   const MILIEUX = [
     { id: 'rue', nom: 'La rue', expo: 22, perk: 'Chaque client servi rapporte 5 % de plus' },
     { id: 'casse', nom: 'La casse', expo: 18, perk: 'Les coups rapportent +10 %' },
-    { id: 'contrebande', nom: 'La contrebande', expo: 16, perk: 'Les gains en ton absence montent d\'un demi-point' },
+    { id: 'contrebande', nom: 'La contrebande', expo: 16, perk: 'Sans toi, tes affaires tournent à 5 %, et 0,5 % de plus' },
     { id: 'nuit', nom: 'La nuit', expo: 12, perk: 'Les commerces blanchissent +10 %' },
     { id: 'jeu', nom: 'Le jeu', expo: 14, perk: 'Les jackpots de la maison grossissent' },
     { id: 'faux', nom: 'Le faux', expo: 12, perk: 'Tous les milieux sont 2 % moins voyants' },
@@ -28,31 +28,31 @@
 
   // affaires : 8 milieux x 3, dans l'ordre de MILIEUX
   const VILLES = [
-    { id: 'marseille', nom: 'Marseille', annee: 1993, dore: 'scooter doré', devise: 'F', gen: 1, prix: 1, expo: 1, bonus: {},
+    { id: 'marseille', nom: 'Marseille', annee: 1993, famille: 'La maison mère. Ta chambre est restée comme tu l\'avais laissée, trappe comprise.', dore: 'scooter doré', dame: 'Mme Silva', devise: 'F', gen: 1, prix: 1, expo: 1, bonus: {},
       regle: 'Aucune règle particulière. C\'est là que tout commence.',
       affaires: ['Guetteurs', 'Coin de deal', 'Appartement planque', 'Vol de scooters', 'Garage maquilleur', 'Équipe de braqueurs',
         'Cigarettes sous le manteau', 'Hangar au port', 'Cargo de nuit', 'Bar à pastis', 'Cabaret', 'Discothèque du littoral',
         'Bonneteau', 'Machines à sous', 'Cercle de jeu', 'Faux papiers', 'Atelier de billets', 'Faussaire de tableaux',
         'Écoutes téléphoniques', 'Pirates du minitel', 'Fichiers bancaires', 'Marchés truqués', 'Promoteur immobilier', 'Banque suisse'] },
-    { id: 'chicago', nom: 'Chicago', annee: 1929, dore: 'cabriolet doré', devise: '$', gen: 2, prix: 1.8, expo: 1, bonus: { contrebande: 1.5, nuit: 1.5, cyber: 0.5 },
+    { id: 'chicago', nom: 'Chicago', annee: 1929, famille: 'Du côté des arrière-grands-parents. Officiellement, une épicerie.', dore: 'cabriolet doré', dame: 'Mme O\'Hara', devise: '$', gen: 2, prix: 1.8, expo: 1, bonus: { contrebande: 1.5, nuit: 1.5, cyber: 0.5 },
       regle: 'Prohibition : contrebande et nuit +50 %, réseau ÷2.',
       affaires: ['Crieurs de journaux', 'Ruelle à flasques', 'Arrière-boutique', 'Vol de Ford T', 'Atelier de carrosserie', 'Gang des banques',
         'Bière du Canada', 'Distillerie clandestine', 'Convoi du lac', 'Speakeasy', 'Club de jazz', 'Grand hôtel',
         'Paris de rue', 'Salle de billard', 'Champ de courses', 'Fausses ordonnances', 'Presse à dollars', 'Titres falsifiés',
         'Standardistes', 'Télégraphe détourné', 'Tuyaux de la Bourse', 'Syndicat des dockers', 'Abattoirs', 'Mairie'] },
-    { id: 'miami', nom: 'Miami', annee: 1986, dore: 'scooter doré', devise: '$', gen: 3, prix: 2.6, expo: 1.35, bonus: { rue: 1.5, casse: 1.3, contrebande: 1.3 },
+    { id: 'miami', nom: 'Miami', annee: 1986, famille: 'La branche dont on ne parle pas à table.', dore: 'scooter doré', dame: 'Mme Ortega', devise: '$', gen: 3, prix: 2.6, expo: 1.35, bonus: { rue: 1.5, casse: 1.3, contrebande: 1.3 },
       regle: 'Argent facile : rue +50 %, casse et contrebande +30 %, mais la chaleur monte 35 % plus haut.',
       affaires: ['Vendeurs de plage', 'Parking du front de mer', 'Villa louée', 'Vol de décapotables', 'Casse automobile', 'Pillards de yachts',
         'Hors-bord', 'Piste dans les marais', 'Avions de nuit', 'Bar à cocktails', 'Club néon', 'Palace Art déco',
         'Paris sportifs', 'Combats de boxe', 'Casino flottant', 'Permis bidon', 'Montres contrefaites', 'Galerie complaisante',
         'Bipeurs', 'Cartes clonées', 'Serveurs piratés', 'Agence immobilière', 'Compagnie aérienne', 'Banque des îles'] },
-    { id: 'tokyo', nom: 'Tokyo', annee: 1999, dore: 'scooter doré', devise: '¥', gen: 4, prix: 3.5, expo: 0.8, bonus: { jeu: 1.8, cols: 1.3, rue: 0.5 },
+    { id: 'tokyo', nom: 'Tokyo', annee: 1999, famille: 'Quelqu\'un devait y faire un stage de trois mois. C\'était il y a longtemps.', dore: 'scooter doré', dame: 'Mme Sato', devise: '¥', gen: 4, prix: 3.5, expo: 0.8, bonus: { jeu: 1.8, cols: 1.3, rue: 0.5 },
       regle: 'Code d\'honneur : jeu +80 %, cols blancs +30 %, rue ÷2. La chaleur monte 20 % moins haut.',
       affaires: ['Rabatteurs', 'Ruelle de Kabukicho', 'Studio discret', 'Vol de scooters', 'Atelier de tuning', 'Perceurs de coffres',
         'Électronique importée', 'Quai de Yokohama', 'Porte-conteneurs', 'Karaoké', 'Bar à hôtes', 'Tour de clubs',
         'Salle de pachinko', 'Mah-jong clandestin', 'Paris du sumo', 'Faux tampons', 'Sacs de luxe copiés', 'Estampes refaites',
         'Forums cachés', 'Salle de serveurs', 'Virus de commande', 'Extorsion d\'assemblées', 'Chantiers de la baie', 'Conglomérat'] },
-    { id: 'neoparis', nom: 'Néo-Paris', annee: 2084, dore: 'scooter volant doré', devise: '₡', gen: 5, prix: 5, expo: 1.15, bonus: { cyber: 2, faux: 1.5, contrebande: 0.5 },
+    { id: 'neoparis', nom: 'Néo-Paris', annee: 2084, famille: 'Les petits-enfants, sous un autre dôme.', dore: 'scooter volant doré', dame: 'Mme Nova', devise: '₡', gen: 5, prix: 5, expo: 1.15, bonus: { cyber: 2, faux: 1.5, contrebande: 0.5 },
       regle: 'Tout est connecté : réseau ×2, faux +50 %, contrebande ÷2. La chaleur monte 15 % plus haut.',
       affaires: ['Drones guetteurs', 'Distributeur piraté', 'Capsule planque', 'Vol de taxis volants', 'Atelier d\'implants', 'Casseurs de coffres quantiques',
         'Eau pure', 'Tunnel du métro noyé', 'Ascenseur orbital', 'Bar à souvenirs', 'Club en apesanteur', 'Quartier holographique',
@@ -142,7 +142,7 @@
   const CONTACTS = [
     { id: 'agent', nom: 'Agent de quartier', rang: 1, texte: 'Il regarde ailleurs, et il regarde bien.' },
     { id: 'greffier', nom: 'Greffier', rang: 2, texte: 'Les dossiers se perdent plus vite qu\'ils ne s\'ouvrent.' },
-    { id: 'commissaire', nom: 'Commissaire', rang: 4, texte: 'Il t\'appelle la veille des descentes.' },
+    { id: 'commissaire', nom: 'Commissaire', rang: 4, texte: 'Il sait perdre une adresse, si on l\'appelle à temps.' },
     { id: 'journaliste', nom: 'Rédacteur en chef', rang: 5, texte: 'En première page, toujours quelqu\'un d\'autre.' },
     { id: 'juge', nom: 'Juge', rang: 7, texte: 'Un vice de procédure par affaire. Il en fait collection.' },
   ];
@@ -172,7 +172,7 @@
 
   /* Effets : sale/propre en secondes de revenus (60 = un jour), chaleur en points,
      loyaute [homme, points], mult [facteur, secondes]. p = chance de réussite.
-     dossier, sur l'appel lui-même : n'arrive qu'à partir de ce dossier. */
+     dossier, sur l'appel lui-même : n'arrive qu'à partir de ce dossier. sauf : les villes où il n'aurait aucun sens. */
   const EVENEMENTS = [
     { id: 'cousin', rang: 0, qui: 'Ta tante', texte: 'Ton cousin sort de prison vendredi. Il cherche du travail. N\'importe quoi, elle précise.', choix: [
       { nom: 'Le prendre avec toi', p: 0.6, ok: { r: 'Il bosse dur et ne parle pas. La famille a du bon.', mult: [1.25, 180] }, ko: { r: 'Il a parlé de toi à tout le bar. Fièrement.', chaleur: 12 } },
@@ -181,7 +181,7 @@
       { nom: 'Fermer une heure', ok: { r: 'Ils repartent bredouilles. Toi aussi.', mult: [0.5, 60], chaleur: -15 } },
       { nom: 'Continuer comme si de rien', p: 0.5, ok: { r: 'Ils attendaient le voisin du troisième.', sale: 60 }, ko: { r: 'C\'était bien pour toi.', chaleur: 20 } }] },
     { id: 'sac', rang: 0, qui: 'Le gardien de la gare', texte: 'Un sac de sport dort à la consigne depuis trois semaines. Il pèse lourd.', choix: [
-      { nom: 'Ouvrir le sac', p: 0.7, ok: { r: 'Des billets, en vrac, sans propriétaire.', sale: 150 }, ko: { r: 'Un traceur, et des boules de pétanque.', chaleur: 16 } },
+      { nom: 'Ouvrir le sac', p: 0.7, ok: { r: 'Des billets, en vrac, sans propriétaire.', sale: 150 }, ko: { r: 'Des boules de pétanque, et deux inspecteurs derrière le casier.', chaleur: 16 } },
       { nom: 'Le laisser où il est', ok: { r: 'Le lendemain, la gare est pleine de policiers. Bien vu.', chaleur: -8 } }] },
     { id: 'rival', rang: 1, qui: 'Les frères Casta', texte: 'Ils ont planté leurs gars à deux rues de chez toi. Ils disent que la rue est à tout le monde.', choix: [
       { nom: 'Les chasser', p: 0.6, ok: { r: 'Leur coin est à toi, avec les clients.', mult: [1.5, 180], chaleur: 10 }, ko: { r: 'Ils étaient plus nombreux. La police aussi.', sale: -90, chaleur: 15 } },
@@ -211,7 +211,7 @@
     { id: 'taupe', rang: 5, qui: 'Le commissaire', texte: 'Les stups ont infiltré quelqu\'un chez toi. Il te vend l\'information, pas l\'amitié.', choix: [
       { nom: 'Payer', ok: { r: 'Tu nourris la taupe de fausses adresses.', propre: -90, chaleur: -30 } },
       { nom: 'Changer toutes les planques', ok: { r: 'Une nuit de camions. Au matin, plus rien.', mult: [0.6, 120], chaleur: -20 } }] },
-    { id: 'panne', rang: 6, qui: 'Un inconnu', texte: 'Il a tes comptes sur une disquette. Il demande une somme ronde, et il est poli.', choix: [
+    { id: 'panne', rang: 6, sauf: ['chicago'], qui: 'Un inconnu', texte: 'Il a tes comptes sur une disquette. Il demande une somme ronde, et il est poli.', choix: [
       { nom: 'Verser la somme', ok: { r: 'Il tient parole. C\'est presque décevant.', propre: -120 } },
       { nom: 'Remonter la piste', p: 0.55, ok: { r: 'C\'était un étudiant. Il travaille pour toi depuis ce matin.', mult: [1.6, 300] }, ko: { r: 'Il a envoyé une copie au ministère.', chaleur: 30 } }] },
     { id: 'elections', rang: 7, qui: 'Un candidat', texte: 'Il lui manque des affiches, des voix et des scrupules. Tu peux fournir les deux premiers.', choix: [
@@ -241,7 +241,7 @@
     { id: 'chimiste', rang: 3, dure: true, qui: 'Un étudiant en chimie', texte: 'Il prétend pouvoir doubler tes marges. Il a des lunettes et aucun ami.', choix: [
       { nom: 'L\'engager', p: 0.6, ok: { r: 'Il tenait parole. Il lui faut juste une meilleure hotte.', propre: -60, mult: [1.75, 300] }, ko: { r: 'Le garage a brûlé. On l\'a vu depuis la préfecture.', propre: -60, chaleur: 28 } },
       { nom: 'Le renvoyer à ses examens', ok: { r: 'Il aura mention bien.', chaleur: -4 } }] },
-    { id: 'livreur', rang: 0, qui: 'Un livreur', texte: 'Il s\'est trompé d\'adresse. Il y a quarante téléviseurs dans ton hall, et il attend une signature.', choix: [
+    { id: 'livreur', rang: 0, sauf: ['chicago'], qui: 'Un livreur', texte: 'Il s\'est trompé d\'adresse. Il y a quarante téléviseurs dans ton hall, et il attend une signature.', choix: [
       { nom: 'Signer d\'un autre nom', p: 0.65, ok: { r: 'Quarante télés, revendues avant le journal de vingt heures.', sale: 130 }, ko: { r: 'Il a recopié le nom sur la boîte aux lettres. Le tien.', chaleur: 14 } },
       { nom: 'Lui donner la bonne adresse', ok: { r: 'Il te doit un café, et il dit du bien de toi dans toute la zone.', chaleur: -6 } }] },
     { id: 'tisane', rang: 0, qui: 'Ta grand-mère', texte: 'Elle a trouvé un sachet dans ta veste. Elle croit que c\'est de la verveine, et elle a invité ses amies.', choix: [
@@ -306,8 +306,8 @@
       { nom: 'Louer onze tonnes de draps', p: 0.7, ok: { r: 'Les draps de quatre hôtels. Il a même aidé à plier.', propre: -60, dossier: -6 }, ko: { r: 'Il a ouvert un hublot. Vide.', propre: -60, dossier: 4 } },
       { nom: 'Payer le redressement', ok: { r: 'Un chiffre rond, un tampon, une poignée de main molle.', propre: -180, dossier: -7 } }] },
     { id: 'mariage', rang: 3, qui: 'Les Anciens', texte: 'Grand mariage samedi. Ils t\'ont mis à la table des inconnus. Ou des témoins, ce n\'est pas clair.', choix: [
-      { nom: 'Venir avec un très gros cadeau', ok: { r: 'On t\'a changé de table avant le fromage.', sale: -90, mult: [1.3, 240] } },
-      { nom: 'Envoyer un télégramme', ok: { r: 'Lu à voix haute, entre deux silences.', chaleur: 2 } }] },
+      { nom: 'Venir avec un très gros cadeau', ok: { r: 'On t\'a changé de table avant le fromage.', sale: -90, mult: [1.3, 240], clan: ['anciens', 15] } },
+      { nom: 'Envoyer un télégramme', ok: { r: 'Lu à voix haute, entre deux silences.', chaleur: 2, clan: ['anciens', -8] } }] },
     { id: 'the', rang: 3, dossier: 70, qui: 'Un juge d\'instruction', texte: 'Il t\'invite à prendre le thé. Dans son bureau, avec un greffier, et deux gendarmes pour le sucre.', choix: [
       { nom: 'Y aller avec ton avocat', ok: { r: 'Trois heures, onze tasses. Il n\'a rien obtenu, et toi non plus.', propre: -160, dossier: -6 } },
       { nom: 'Prendre l\'avion', p: 0.6, ok: { r: 'Il fait très beau là-bas. L\'enquête, elle, a pris froid.', mult: [0.5, 180], dossier: -14 }, ko: { r: 'On t\'attendait à la passerelle, avec le thé.', dossier: 4 } }] },
@@ -332,7 +332,7 @@
     { id: 'sosie', rang: 6, qui: 'Quelqu\'un qui te ressemble', texte: 'On le salue dans la rue, on l\'insulte aussi. Il demande un dédommagement, ou un emploi.', choix: [
       { nom: 'L\'employer', ok: { r: 'On t\'a vu à l\'opéra pendant que tu étais ailleurs.', propre: -120, dossier: -7 } },
       { nom: 'Lui payer une nouvelle tête', p: 0.6, ok: { r: 'Il est plus beau que toi, maintenant.', propre: -40, chaleur: -14 }, ko: { r: 'Le chirurgien a demandé une photo de toi. Il l\'a gardée.', propre: -40 } }] },
-    { id: 'cameras', rang: 6, qui: 'Une ingénieure', texte: 'Elle a installé la moitié des caméras de la ville. Elle s\'ennuie de l\'autre moitié.', choix: [
+    { id: 'cameras', rang: 6, sauf: ['chicago'], qui: 'Une ingénieure', texte: 'Elle a installé la moitié des caméras de la ville. Elle s\'ennuie de l\'autre moitié.', choix: [
       { nom: 'L\'engager', p: 0.65, ok: { r: 'Les caméras regardent ailleurs, toutes ensemble.', propre: -120, chaleur: -30 }, ko: { r: 'Il en restait une. Dans ton bureau.', propre: -120, chaleur: 20 } },
       { nom: 'Décliner poliment', ok: { r: 'Elle hoche la tête. Une caméra aussi.', chaleur: 3 } }] },
     { id: 'statue', rang: 7, qui: 'Le maire', texte: 'Le conseil vote une statue. Un bienfaiteur, discret, du pays. Il te demande de quel profil.', choix: [
@@ -341,20 +341,60 @@
     { id: 'cardinal', rang: 7, qui: 'Un cardinal', texte: 'Il accepte les dons anonymes. Il aimerait seulement savoir de qui.', choix: [
       { nom: 'Donner, et se taire', ok: { r: 'Il a prié pour toi. En disant ton nom.', propre: -200, dossier: -9 } },
       { nom: 'Donner, et demander un reçu', ok: { r: 'Un tampon vieux de cinq siècles. Aucun inspecteur n\'ose le vérifier.', sale: -240, propre: 420 } }] },
+    // --- Patron de clan : le quartier te demande des choses
+    { id: 'filleul', rang: 4, qui: 'Une mère du quartier', texte: 'Elle voudrait que tu sois le parrain de son fils. Le vrai parrain, avec le cierge.', choix: [
+      { nom: 'Tenir le cierge', ok: { r: 'Le petit a pleuré. Toi, presque.', propre: -60, chaleur: -14 } },
+      { nom: 'Envoyer un cadeau', ok: { r: 'Un vélo trop grand. Il grandira, lui aussi.', sale: -50, mult: [1.2, 180] } }] },
+    { id: 'gymnase', rang: 4, qui: 'La directrice de l\'école', texte: 'Les élèves ont voté pour le nom du gymnase. Tu es arrivé premier. Et deuxième.', choix: [
+      { nom: 'Accepter l\'honneur', p: 0.6, ok: { r: 'Les lettres font un mètre. Tout le quartier est fier, et il achète.', mult: [1.3, 240] }, ko: { r: 'Les lettres font un mètre. On les lit très bien du commissariat.', chaleur: 16 } },
+      { nom: 'Proposer {dame}', ok: { r: 'Elle a coupé le ruban. Elle a gardé les ciseaux.', propre: -60, chaleur: -12 } }] },
+    { id: 'banc', rang: 4, qui: 'Le retraité d\'en face', texte: 'Il a installé un banc, un thermos et un carnet devant chez toi. Il appelle ça sa retraite.', choix: [
+      { nom: 'Lui offrir un jardin, loin', ok: { r: 'Il a des tomates, maintenant. Elles non plus ne disent rien.', propre: -80, dossier: -5 } },
+      { nom: 'T\'asseoir à côté de lui', p: 0.55, ok: { r: 'Il notait les pigeons. Il en manque deux.', dossier: -8 }, ko: { r: 'Il notait les pigeons. Et les plaques.', chaleur: 12 } }] },
+    // --- Baron : des gens que tu n'as jamais vus travaillent pour toi
+    { id: 'employe', rang: 5, qui: 'Un de tes employés', texte: 'Il travaille pour toi depuis un an. Il voulait voir à quoi tu ressembles.', choix: [
+      { nom: 'Lui serrer la main', ok: { r: 'Il l\'a raconté partout. On travaille mieux depuis, et de l\'autre main.', mult: [1.3, 240], chaleur: 4 } },
+      { nom: 'Lui demander ce qu\'il fait', p: 0.5, ok: { r: 'Il ne savait pas non plus. En cherchant, vous avez retrouvé un camion.', sale: 180 }, ko: { r: 'Il tenait la caisse. Il la tient encore, mais ailleurs.', sale: -90 } }] },
+    { id: 'copie', rang: 5, qui: 'Un confrère de province', texte: 'Il a copié ton organisation, tes prix et ton manteau. Il vient demander ce qu\'il a raté.', choix: [
+      { nom: 'Lui vendre la méthode', ok: { r: 'Douze pages, reliées. Le manteau était en supplément.', sale: 200, dossier: 4 } },
+      { nom: 'Lui donner un mauvais conseil', p: 0.65, ok: { r: 'Il a ouvert en face du commissariat. Ses clients sont à toi.', mult: [1.4, 300] }, ko: { r: 'Le conseil était bon. Il a pris ton quai.', sale: -110, chaleur: 10 } }] },
+    // --- Éminence grise : la ville sait qui tu es, personne ne le dit
+    { id: 'portraits', rang: 6, qui: 'Un dessinateur de la police', texte: 'Douze témoins t\'ont décrit. Il a douze portraits, aucun ne ressemble aux autres. Il te laisse choisir.', choix: [
+      { nom: 'Le plus laid', ok: { r: 'On cherche quelqu\'un de très laid. Ton cousin a dû déménager.', propre: -110, chaleur: -24 } },
+      { nom: 'Celui d\'un concurrent', p: 0.6, ok: { r: 'Arrêté mardi, relâché jeudi. Deux jours sans lui, c\'est court et c\'est bien.', mult: [1.6, 240] }, ko: { r: 'Il avait un alibi. Il dînait avec le préfet.', chaleur: 22 } }] },
+    { id: 'ruban', rang: 6, qui: 'Le maire', texte: 'Le ruban est tendu, la fanfare est là. Il cherche quelqu\'un pour tenir les ciseaux.', choix: [
+      { nom: 'Couper le ruban', ok: { r: 'Deux cents photos. Sur toutes, tu tiens quelque chose de tranchant.', mult: [1.5, 300], chaleur: 14 } },
+      { nom: 'Lui laisser les ciseaux', ok: { r: 'Il a remercié « un ami de la ville ». Tout le monde s\'est tourné vers toi.', propre: -90, chaleur: -14, dossier: -3 } }] },
+    { id: 'retraite', rang: 6, dossier: 20, sauf: ['chicago'], qui: 'Un commissaire à la retraite', texte: 'Il t\'a couru après pendant des années. Il voudrait savoir, juste pour lui, s\'il avait raison.', choix: [
+      { nom: 'Lui dire oui', p: 0.6, ok: { r: 'Il a souri, puis il a brûlé ses carnets. Il dort mieux, toi aussi.', dossier: -11 }, ko: { r: 'Il avait encore son magnétophone. Par habitude.', dossier: 4 } },
+      { nom: 'L\'inviter à dîner', ok: { r: 'Vous avez parlé de rugby. Il a compris quand même.', propre: -80, dossier: -4 } }] },
+    // --- Bras droit : le vieux te regarde avant de décider
+    { id: 'roses', rang: 7, qui: 'Le vieux', texte: 'Il veut te montrer ses roses. Il ne les montre qu\'à ceux qu\'il aime, ou qu\'il enterre.', choix: [
+      { nom: 'Admirer les roses', p: 0.65, ok: { r: 'Il t\'a tendu le sécateur. Toute la ville a compris le geste.', mult: [1.8, 300] }, ko: { r: 'Il t\'a montré une place libre, entre deux rosiers.', sale: -160 } },
+      { nom: 'Apporter de l\'engrais', ok: { r: 'Il a souri. La dernière fois, c\'était à son mariage.', propre: -120, chaleur: -16 } }] },
+    { id: 'fille', rang: 7, qui: 'La fille du vieux', texte: 'Elle parle quatre langues, elle a fait du droit, et elle trouve que tu comptes trop sur tes doigts.', choix: [
+      { nom: 'Lui confier les comptes', ok: { r: 'Elle a trouvé un trou et un voleur. Le voleur dormait dans le trou.', propre: -140, mult: [1.7, 300] } },
+      { nom: 'Lui expliquer le métier', p: 0.45, ok: { r: 'Elle a écouté, puis elle a corrigé. Une heure bien payée.', sale: 280 }, ko: { r: 'Elle l\'a expliqué mieux que toi. Devant tout le monde.', sale: -130 } }] },
+    { id: 'necro', rang: 7, qui: 'Un journaliste prévoyant', texte: 'Le journal a déjà écrit ta nécrologie, au cas où. Il manque la dernière ligne.', choix: [
+      { nom: 'L\'écrire toi-même', ok: { r: '« Il aimait les chiens. » Personne n\'osera vérifier.', propre: -110, dossier: -8 } },
+      { nom: 'Demander le journal de demain', p: 0.5, ok: { r: 'Tu n\'étais pas dedans. Tu as fêté ça.', mult: [1.7, 240] }, ko: { r: 'Tu étais en une. Vivant, mais en une.', chaleur: 24 } }] },
     // évènements liés aux lieutenants
+    { id: 'h_maison', rang: 5, homme: true, qui: '{h}', texte: '{h} s\'est offert une maison plus grande que la tienne. Avec vue sur la tienne.', choix: [
+      { nom: 'Venir à la crémaillère', ok: { r: '{h} t\'a montré la cave. Elle aussi est plus grande.', loyaute: 14, chaleur: 8 } },
+      { nom: 'Demander d\'où vient l\'argent', p: 0.5, ok: { r: 'De toi. Il manquait une ligne dans les comptes, elle est revenue.', sale: 200, loyaute: -6 }, ko: { r: 'D\'un héritage. Un vrai. {h} t\'a montré la tombe.', loyaute: -18 } }] },
     { id: 'h_dispute', rang: 1, homme: true, qui: '{h}', texte: '« On me doit du respect, et une part. Dans cet ordre, ou dans l\'autre. »', choix: [
       { nom: 'Augmenter sa part', ok: { r: '{h} sourit pour la première fois depuis des mois.', propre: -60, loyaute: 25 } },
       { nom: 'Lui rappeler sa place', p: 0.4, ok: { r: '{h} baisse les yeux. Pour cette fois.', loyaute: 10, mult: [1.2, 180] }, ko: { r: '{h} quitte la table sans finir son verre.', loyaute: -20 } }] },
     { id: 'h_anniversaire', rang: 1, homme: true, qui: 'La cuisine du fond', texte: 'C\'est l\'anniversaire de {h}. Personne n\'ose le mentionner devant toi.', choix: [
       { nom: 'Offrir une montre', ok: { r: '{h} la porte déjà. Elle est à l\'heure, et volée.', sale: -45, loyaute: 20 } },
       { nom: 'Ne rien dire', ok: { r: '{h} a soufflé ses bougies sans toi.', loyaute: -8 } }] },
-    { id: 'h_arrestation', rang: 2, homme: true, qui: 'Un numéro masqué', texte: '{h} est en garde à vue depuis l\'aube, et n\'a rien dit. Pour l\'instant.', choix: [
+    { id: 'h_arrestation', rang: 2, homme: true, qui: 'Une voix pressée', texte: '{h} est en garde à vue depuis l\'aube, et n\'a rien dit. Pour l\'instant.', choix: [
       { nom: 'Envoyer le meilleur avocat', ok: { r: 'Dehors avant le dîner. {h} sait qui remercier.', propre: -90, loyaute: 30 } },
       { nom: 'Laisser passer l\'orage', p: 0.5, ok: { r: '{h} n\'a rien lâché. Il faudra s\'en souvenir.', loyaute: -10 }, ko: { r: '{h} a donné deux adresses. Les bonnes.', loyaute: -25, chaleur: 20 } }] },
   ];
 
   EVENEMENTS.push(
-    { id: 'h_mariage', rang: 2, homme: true, qui: 'Ton répondeur', texte: '{h} se marie. Dans la famille d\'un commissaire. C\'est sincère, paraît-il.', choix: [
+    { id: 'h_mariage', rang: 2, homme: true, qui: 'Un faire-part', texte: '{h} se marie. Dans la famille d\'un commissaire. C\'est sincère, paraît-il.', choix: [
       { nom: 'Donner ta bénédiction', p: 0.6, ok: { r: 'Le beau-père a dansé. Il a même chanté.', loyaute: 20, chaleur: -15 }, ko: { r: 'Au dessert, le beau-père a sorti un carnet.', loyaute: 10, chaleur: 16 } },
       { nom: 'Demander de choisir', ok: { r: '{h} a choisi. La bague est revenue par la poste.', loyaute: -15 } }] },
     { id: 'h_idee', rang: 3, homme: true, qui: '{h}', texte: '« J\'ai une idée. Elle est mauvaise, mais elle est à moi. »', choix: [
@@ -373,7 +413,7 @@
   const ATOUTS = [
     { id: 'nom', nom: 'Un nom qui pèse', texte: '+10 % de revenus par niveau', max: 10, cout: 2 },
     { id: 'poigne', nom: 'La poignée de main', texte: 'Chaque client servi rapporte 50 % de plus par niveau', max: 5, cout: 1 },
-    { id: 'carnet', nom: 'Le carnet d\'adresses', texte: 'La génération suivante démarre un rang plus haut par niveau', max: 3, cout: 4 },
+    { id: 'carnet', nom: 'Le carnet d\'adresses', texte: 'La génération suivante démarre un grade plus haut par niveau', max: 3, cout: 4 },
     { id: 'silence', nom: 'La loi du silence', texte: 'Tous les milieux sont 6 % moins voyants par niveau', max: 5, cout: 2 },
     { id: 'avocats', nom: 'Cabinet d\'avocats', texte: 'Les descentes saisissent moitié moins', max: 1, cout: 5 },
     { id: 'comptable', nom: 'Le comptable de famille', texte: '−3 points de commission de blanchiment par niveau', max: 5, cout: 2 },
@@ -396,7 +436,7 @@
     { id: 'dures', nom: 'Point de non-retour', texte: 'Vendre une drogue dure', test: (s) => PRODUITS.some((p) => p.dure && Object.values(s.ventes).includes(p.id)) },
     { id: 'rafle1', nom: 'Six heures du matin', texte: 'Subir une descente', test: (s) => s.rafles >= 1 },
     { id: 'rafle10', nom: 'Client fidèle', texte: 'Subir dix descentes', test: (s) => s.rafles >= 10 },
-    { id: 'brulant', nom: 'Funambule', texte: 'Atteindre 80 de chaleur sans descente', test: (s) => s.chaleur >= 80 },
+    { id: 'brulant', nom: 'Funambule', texte: 'Atteindre 80 de chaleur', test: (s) => s.chaleur >= 80 },
     { id: 'coup1', nom: 'Sans accroc', texte: 'Réussir un coup', test: (s) => s.coupsReussis >= 1 },
     { id: 'coup25', nom: 'Vingt-cinq sur vingt-cinq', texte: 'Réussir 25 coups', test: (s) => s.coupsReussis >= 25 },
     { id: 'carton1', nom: 'Disque d\'or', texte: 'Faire un carton avec un placement', test: (s) => s.cartons >= 1 },

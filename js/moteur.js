@@ -13,6 +13,7 @@
   const B = typeof module !== 'undefined' && module.exports ? require('./police.js') : racine.Police;
   const L = typeof module !== 'undefined' && module.exports ? require('./chantiers.js') : racine.Chantiers;
   const J = typeof module !== 'undefined' && module.exports ? require('./calendrier.js') : racine.Calendrier;
+  const SUITES = typeof module !== 'undefined' && module.exports ? require('./suites.js') : racine.Suites;
 
   // ---- Équilibrage -------------------------------------------------------
   const EQ = {
@@ -58,12 +59,21 @@
       ville: 'marseille', generation: 1, choix: {}, bonusPeine: null, dossier: 0, justice: null, peines: 0, ancienRang: 0, conquises: [], heritage: 0, heritageTotal: 0, atouts: {},
       succes: {}, journal: [], clics: 0, rafles: 0, coupsReussis: 0, departs: 0, placements: [], cartons: 0, aides: {}, aideCoupee: 0, ventes: {}, produits: {}, locaux: {}, negos: {}, fournisseurs: {},
       zones: G.zonesDepart(), clans: G.clansDepart(), troupes: 2, attaque: null, prochainRaid: 600, pretAttaque: 0, arsenal: {},
-      amenages: {}, chefs: {}, recrue: 0, offres: [], contrat: null, prochainesOffres: 0, contratsFaits: 0, ...vie.neuf(), ...police.neuf(), ...temps.neuf() };
+      amenages: {}, chefs: {}, recrue: 0, offres: [], contrat: null, prochainesOffres: 0, contratsFaits: 0,
+      fichier: 0, rappel: 0, // quand la partie a été téléchargée, et quand le Carnet a été ouvert
+      entendus: {}, // combien de fois chacun a déjà appelé
+      seances: [], // un vrai jour par ligne : date, secondes jouées, grade atteint
+      une: '', matin: {}, vies: [], debut: { an: 0, n: 0, p: 0 }, // la page du journal à montrer, le titre du matin, l'album de famille, et ce qui était déjà compté au début de cette vie
+      ...vie.neuf(), ...police.neuf(), ...temps.neuf() };
   }
-  function noter(S, texte, ton) {
-    S.journal.unshift({ texte, ton: ton || '', t: S.t });
+  // qui : de qui il s'agit ; j : le jour. Une phrase déjà au journal n'y entre pas deux fois : elle remonte en tête, et on compte.
+  function noter(S, texte, ton, qui = '') {
+    const i = S.journal.findIndex((x) => x.texte === texte && (x.qui || '') === qui), n = i < 0 ? 1 : (S.journal.splice(i, 1)[0].n || 1) + 1;
+    S.journal.unshift({ texte, qui, ton: ton || '', t: S.t, j: Math.floor(S.jours), n });
     S.journal.length = Math.min(S.journal.length, 30);
   }
+  // « au grade de caïd », « au grade d'éminence grise »
+  const auGrade = (r) => { const n = D.RANGS[r].nom.toLowerCase(); return 'au grade ' + (/^[aeiouyéèê]/.test(n) ? 'd\'' : 'de ') + n; };
   const niv = (S, id) => S.affaires[id] || 0;
   const atout = (S, id) => S.atouts[id] || 0;
   const niveauMilieu = (S, m) => niv(S, m + 0) + niv(S, m + 1) + niv(S, m + 2);
@@ -92,7 +102,6 @@
       appliquer(c.ok ? o.ok : o.ko);
     }
     Object.keys(S.projets).forEach((id) => appliquer(L.projet(id).effet));
-    if (S.bonusPeine === 'allies') r.tout *= 1.4;
     if (S.bonusPeine === 'droit') r.preuve *= 0.6;
     memo.set(S, { cle, src: S.choix, r }); return r;
   }
@@ -106,12 +115,12 @@
   const decisionsEnAttente = (S) => decisionsRestantes(S).filter((d) => d.dans <= 0);
   function decider(S, cle, i, rng) {
     const d = decisionsEnAttente(S).find((x) => x.cle === cle), o = d && d.choix[i];
-    if (!o || S.justice) return null;
+    if (!o || S.justice || decouvert(S, o)) return null; // une décision peut attendre : il y a toujours une réponse gratuite
     const ok = o.p === undefined || rng() < o.p, e = ok ? o.ok : o.ko;
     S.choix[cle] = { i, ok };
     immediat(S, e);
     if (e.loyaute) Object.keys(S.hommes).forEach((h) => fidelite(S, h, e.loyaute));
-    noter(S, e.r, ok ? 'bon' : 'mauvais');
+    noter(S, e.r, ok ? 'bon' : 'mauvais', o.nom);
     return { reussi: ok, texte: e.r };
   }
   function fidelite(S, h, x) { S.hommes[h].loyaute = Math.max(0, Math.min(100, S.hommes[h].loyaute + x)); }
@@ -119,6 +128,16 @@
   function bilan(S, e) {
     const r = revenuBase(S) + 1;
     return { sale: (e.sale || 0) * r, propre: (e.propre || 0) * r * 0.4, chaleur: police.chauffe(S, e.chaleur || 0), dossier: (e.dossier || 0) * (e.dossier > 0 ? mods(S).preuve : 1) };
+  }
+  // Ce qu'il manque en poche pour une réponse, mise perdue comprise ; null si on a la somme.
+  function decouvert(S, c) {
+    const l = [c.ok, c.ko].filter(Boolean).map((e) => bilan(S, e));
+    return ['sale', 'propre'].map((bourse) => ({ bourse, cout: -Math.min(0, ...l.map((v) => v[bourse])) })).find((x) => S[x.bourse] < x.cout) || null;
+  }
+  // Au téléphone, il faut bien répondre : quand tout est trop cher, la réponse la moins chère reste ouverte, et on donne ce qu'on a.
+  function manqueAppel(S, i) {
+    const l = defEvt(S.evenement.id).choix.map((c) => decouvert(S, c)), m = l[i];
+    return m && { ...m, ouverte: l.every(Boolean) && m.cout === Math.min(...l.map((x) => x.cout)) };
   }
   // Au téléphone, une erreur laisse toujours une trace au dossier.
   const echec = (c) => ({ ...c.ko, dossier: (c.ko.dossier || 0) + Math.max(6, (c.ko.chaleur || 0) * 0.6) });
@@ -128,6 +147,7 @@
     if (v.propre) S.propre = Math.max(0, S.propre + v.propre);
     if (e.chaleur) chauffer(S, e.chaleur);
     if (e.dossier) instruire(S, e.dossier);
+    if (e.clan) Z.toucher(S, ...e.clan);
   }
 
   // ---- Procès, prison ----------------------------------------------------
@@ -150,10 +170,19 @@
       Object.keys(S.hommes).forEach((h) => fidelite(S, h, libre ? -25 : -100));
     }
     if (libre) { S.justice = null; S.dossier = 40; S.chaleur = Math.min(S.chaleur, 30); S.calme = S.t + 10 * ECO.JOUR; noter(S, 'Relaxé. Les photographes ont eu ton meilleur profil.', 'bon'); return { libre }; }
-    S.justice = 'cellule'; S.peine = id === 'coupable' ? 0.75 : 0.5;
+    S.justice = 'cellule'; S.une = 'chute'; S.peine = id === 'coupable' ? 0.75 : 0.5;
     noter(S, 'Condamné. La porte fait exactement le bruit que tu imaginais.', 'mauvais');
     return { libre };
   }
+  // Le temps vraiment joué, un vrai jour par ligne : de quoi régler le jeu sur quelqu'un plutôt que sur un robot. Rien ne quitte la sauvegarde.
+  function pointer(S, jour, dt) {
+    let x = S.seances[S.seances.length - 1]; if (!x || x.j !== jour) { x = { j: jour, s: 0, r: 0 }; S.seances = [...S.seances, x].slice(-120); }
+    x.s += dt; x.r = Math.max(x.r, S.rang);
+  }
+  // Une vie, pour le journal et l'album de famille : ses dates, son grade, et les descentes de cette vie-là. fin : 'prison', 'main', ou rien si elle continue.
+  const annee = (S) => temps.date(S).getUTCFullYear();
+  const vecu = (S, fin) => ({ ville: S.ville, de: S.debut.an || V[S.ville].annee, a: annee(S), rang: S.rang, descentes: Math.max(0, S.parees + S.rafles - S.debut.n), parees: Math.max(0, S.parees - S.debut.p), fin });
+  const naitre = (S) => { S.debut = { an: annee(S), n: S.parees + S.rafles, p: S.parees }; };
   // Ce qui t'attend dehors : une part des contacts, et les lieutenants vraiment fidèles.
   function restes(S) {
     const part = S.peine || 0.5;
@@ -167,6 +196,7 @@
     GARDES.concat(['ville', 'generation', 'heritage', 'heritageTotal']).forEach((k) => { N[k] = S[k]; });
     N.peines = S.peines + 1; N.ancienRang = Math.max(S.rang, S.ancienRang);
     N.jours = N.jourRang = S.jours + (evade ? 90 : 730); N.prochainAir = N.jours + 6; // deux ans à l'ombre, sauf tunnel
+    N.vies = [...S.vies, vecu(S, 'prison')].slice(-12); naitre(N); if (evade) N.une = 'evasion';
     N.heritage += R.heritage; N.heritageTotal += R.heritage;
     N.contacts = id === 'evasion' && !evade ? {} : R.contacts;
     R.fideles.forEach((h) => { N.hommes[h] = { loyaute: S.hommes[h].loyaute }; });
@@ -181,7 +211,7 @@
     return N;
   }
   // La ville se souvient de toi : tout va plus vite tant que tu n'as pas retrouvé ton ancien grade.
-  const retour = (S) => (S.rang < S.ancienRang ? EQ.retour : 1);
+  const retour = (S) => (S.rang < S.ancienRang ? EQ.retour * (S.bonusPeine === 'allies' ? 1.4 : 1) : 1);
 
   // ---- Personnes ---------------------------------------------------------
   // Tirage stable : la même personne tant qu'on ne change ni de ville, ni de génération, ni de peine.
@@ -193,9 +223,14 @@
   const auHasard = (l, rng) => l[Math.min(l.length - 1, Math.floor(rng() * l.length))];
 
   const REL = 50, MARGE_MAX = 5;
+  // Douze surnoms pour six marchandises : un pour le premier fournisseur, un pour son remplaçant. Un surnom déjà pris passe au suivant.
+  function surnom(S, id, no) {
+    const pris = []; for (const p of D.PRODUITS) { let k = tirage(S, 'f' + p.id, 12); while (pris.includes(k)) k = (k + 1) % 12; pris.push(k); }
+    const i = D.PRODUITS.findIndex((p) => p.id === id); return no % 2 ? N.SURNOMS.filter((_, k) => !pris.includes(k))[i] : N.SURNOMS[pris[i]];
+  }
   const fournisseur = (S, id) => {
     const f = S.fournisseurs[id] || { rel: REL, marge: 0, no: 0, pret: 0 };
-    return { ...f, nom: N.SURNOMS[(tirage(S, 'f' + id, 12) + f.no * 5) % 12], type: N.FOURNISSEURS[(tirage(S, 't' + id, 3) + f.no) % 3] };
+    return { ...f, nom: surnom(S, id, f.no), type: N.FOURNISSEURS[(tirage(S, 't' + id, 3) + f.no) % 3] };
   };
   // Sous 15 de confiance, il ne livre plus rien.
   const coupe = (S, id) => fournisseur(S, id).rel < 15;
@@ -216,12 +251,12 @@
     if (geste === 'changer') { Object.assign(f, { rel: 40, marge: 0, no: v.no + 1, pret: 0 }); return { reussi: true, texte: `${fournisseur(S, id).nom} prend le relais. Tout est à construire.` }; }
     if (geste === 'negocier') {
       f.pret = S.t + 600;
-      if (rng() < v.rel / 100) { f.marge++; bouge(-5); return { reussi: true, texte: `${v.nom} lâche dix pour cent. Il a fait semblant d'hésiter.` }; }
+      if (rng() < v.rel / 100) { f.marge++; bouge(-5); return { reussi: true, texte: N.accorder(`${v.nom} lâche dix pour cent. {Il} a fait semblant d'hésiter.`, v.nom) }; }
       bouge(-15); return { reussi: false, texte: `${v.nom} n'a pas ri. La confiance en prend un coup.` };
     }
     f.pret = S.t + 900;
     if (rng() < v.type.risque) { bouge(-40); instruire(S, 8); chauffer(S, 10); return { reussi: false, texte: `${v.nom} avait des amis derrière la porte. Et l'un d'eux parle à la police.` }; }
-    f.marge = Math.min(MARGE_MAX, f.marge + 2); bouge(-20); return { reussi: true, texte: `${v.nom} baisse ses prix, et les yeux. Il s'en souviendra.` };
+    f.marge = Math.min(MARGE_MAX, f.marge + 2); bouge(-20); return { reussi: true, texte: N.accorder(`${v.nom} baisse ses prix, et les yeux. {Il} s'en souviendra.`, v.nom) };
   }
 
   // Un commerce = plusieurs locaux, chacun avec un patron à convaincre. Chaque local permet de grandir jusqu'au palier suivant.
@@ -242,18 +277,18 @@
   function negocier(S, id, moyen, rng) {
     const m = N.MOYENS.find((x) => x.id === moyen);
     if (!m || S.justice || !patronAttend(S, id)) return null;
-    const p = patron(S, id);
+    const p = patron(S, id), dit = (cle) => `${p.nom} : ${N.accorder(auHasard(N.REPONSES[cle], rng), p.nom)}`;
     if (p.pret > S.t || !payer(S, m.bourse, coutNego(S, id, moyen))) return null;
     const nego = S.negos[id] = { r: p.r, pret: S.t + reflexion(id), dernier: moyen }; S.faits.patrons++;
     if (moyen === 'menacer' && rng() < p.temper.risque) {
       nego.r = Math.min(100, p.r + 15); nego.pret = S.t + 3 * reflexion(id); chauffer(S, 10); instruire(S, 8);
-      return { reussi: false, texte: `${p.nom} : ${auHasard(N.REPONSES.rate, rng)}` };
+      return { reussi: false, texte: dit('rate') };
     }
     if (moyen === 'corrompre') instruire(S, 2);
     nego.r = p.r - Math.round(p.temper.effet[moyen] * (p.dernier === moyen ? 0.5 : 1));
-    if (nego.r > 0) return { reussi: true, texte: `${p.nom} : ${auHasard(N.REPONSES[moyen], rng)}` };
+    if (nego.r > 0) return { reussi: true, texte: dit(moyen) };
     delete S.negos[id]; S.locaux[id] = (S.locaux[id] || 0) + 1; S.facades[id] = (S.facades[id] || 0) + 1;
-    return { reussi: true, vendu: true, texte: `${p.nom} : ${auHasard(N.REPONSES.vendu, rng)}` };
+    return { reussi: true, vendu: true, texte: dit('vendu') };
   }
 
   // ---- Marchandise -------------------------------------------------------
@@ -313,6 +348,8 @@
     return n * a.rev * (1 + EQ.bonusPalier * nbPaliers(n)) * (1 + EQ.bonusPalier * (S.amelio[a.id] || 0)) * mode(S, a.milieu).rev *
       multHomme(S, a.milieu) * (V[S.ville].bonus[a.milieu] || 1) * (mods(S).m[a.milieu] || 1) * (temps.air(S).m[a.milieu] || 1) * effetProduit(S, a.milieu, 'gain') * (a.milieu === 'contrebande' ? arsenal.contrebande(S) : 1) * g;
   }
+  // Un milieu entier, par seconde : ce qu'on perd quand il ferme.
+  const revenuMilieu = (S, m) => { const g = multGlobal(S); return AFFAIRES.reduce((s, a) => s + (a.milieu === m ? revenuAffaire(S, a, g) : 0), 0) * multEffets(S); };
   const multEffets = (S) => S.effets.reduce((p, e) => (e.fin > S.t ? p * e.val : p), 1);
   function revenuBase(S) { const g = multGlobal(S); return AFFAIRES.reduce((s, a) => s + revenuAffaire(S, a, g), 0); }
   function revenu(S) {
@@ -415,38 +452,42 @@
     { id: 'decisions', rang: 1, nom: 'les décisions' }, { id: 'carte', rang: 1, nom: 'la carte de la ville' },
     { id: 'equipe', rang: 2, nom: 'les coups et les lieutenants' }, { id: 'placements', rang: 2, nom: 'les placements (rap, boxe...)' },
     { id: 'clans', rang: 3, nom: 'la guerre et la diplomatie avec les clans' }, { id: 'arsenal', rang: 3, nom: 'l\'arsenal' },
-    { id: 'zones', rang: 4, nom: 'l\'aménagement des zones et leurs responsables' }, { id: 'fournisseurs', rang: 4, nom: 'la gestion des fournisseurs' },
-    { id: 'contrats', rang: 5, nom: 'les contrats' }, { id: 'dynastie', rang: 5, nom: 'la dynastie' },
+    { id: 'zones', rang: 4, nom: 'l\'aménagement des zones et leurs responsables' }, { id: 'contrats', rang: 4, nom: 'les contrats' },
+    { id: 'fournisseurs', rang: 5, nom: 'la gestion des fournisseurs' }, { id: 'dynastie', rang: 5, nom: 'la dynastie' },
     { id: 'projets', rang: 6, nom: 'les grands projets' },
   ];
   // rangMax : ce qu'on a appris reste acquis après la prison ou chez l'héritier.
-  const ouvert = (S, id) => Math.max(S.rang, S.rangMax) >= OUVERTURES.find((o) => o.id === id).rang;
-  // Les trois affaires d'un milieu au même niveau : combien y sont déjà.
-  const trois = (S, m, n) => [[0, 1, 2].filter((k) => niv(S, m + k) >= n).length, 3];
-  const PROPRE = { texte: 'Un dossier sous 50', onglet: 'police', etat: (S) => [S.dossier < 50 ? 1 : 0, 1] }; // personne ne nomme quelqu'un que la police attend en bas
+  // Avant la version 16, les fournisseurs se géraient dès le grade 4 : qui avait commencé continue.
+  const ouvert = (S, id) => { const r = Math.max(S.rang, S.rangMax); return r >= OUVERTURES.find((o) => o.id === id).rang || (id === 'fournisseurs' && r === 4 && Object.keys(S.fournisseurs).length > 0); };
+  // Les trois affaires d'un milieu au même niveau : combien y sont déjà, et laquelle montrer.
+  const trois = (texte, m, n) => ({ texte, onglet: 'affaires', etat: (S) => [[0, 1, 2].filter((k) => niv(S, m + k) >= n).length, 3], cible: (S) => m + Math.max(0, [0, 1, 2].findIndex((k) => niv(S, m + k) < n)) });
+  const PROPRE = { texte: 'Un dossier sous 50', onglet: 'police', cible: 'dossier', etat: (S) => [S.dossier < 50 ? 1 : 0, 1] }; // personne ne nomme quelqu'un que la police attend en bas
+  // cible : l'endroit de l'onglet que « Voir ce qu'il reste » fait clignoter.
   const EPREUVES = [
-    [{ texte: 'Première affaire au niveau 25', onglet: 'affaires', etat: (S) => [niv(S, 'rue0'), 25] }, { texte: 'Un commerce pour blanchir', onglet: 'facades', etat: (S) => [Object.keys(S.facades).length, 1] }, { texte: 'Un chantier terminé', onglet: 'affaires', etat: (S) => [S.faits.chantiers, 1] }],
-    [{ texte: 'Les trois affaires de la rue au niveau 25', onglet: 'affaires', etat: (S) => trois(S, 'rue', 25) }, { texte: 'Une deuxième marchandise', onglet: 'produits', etat: (S) => [Object.keys(S.produits).length, 1] }],
-    [{ texte: 'Un lieutenant recruté', onglet: 'equipe', etat: (S) => [Object.keys(S.hommes).length, 1] }, { texte: 'Trois coups réussis', onglet: 'equipe', etat: (S) => [S.coupsReussis, 3] }, { texte: 'Trois sortes de commerces', onglet: 'facades', etat: (S) => [Object.keys(S.facades).length, 3] }, PROPRE],
-    [{ texte: 'Dix armes', onglet: 'arsenal', etat: (S) => [arsenal.armes(S), 10] }, { texte: 'Les trois affaires de la contrebande au niveau 25', onglet: 'affaires', etat: (S) => trois(S, 'contrebande', 25) }, PROPRE],
-    [{ texte: 'Deux zones aménagées', onglet: 'carte', etat: (S) => [Object.keys(S.amenages).filter((i) => S.zones[i].o === 'moi').length, 2] }, { texte: 'Un lieutenant responsable d\'une zone', onglet: 'carte', etat: (S) => [Object.keys(S.hommes).filter((h) => gestion.poste(S, h) >= 0).length, 1] }, { texte: 'Un lieutenant à 70 de loyauté', onglet: 'equipe', etat: (S) => [Math.round(Math.max(0, ...Object.values(S.hommes).map((h) => h.loyaute))), 70] }, PROPRE],
-    [{ texte: 'Trois contrats remplis', onglet: 'equipe', etat: (S) => [S.contratsFaits, 3] }, { texte: 'Les trois affaires du jeu au niveau 25', onglet: 'affaires', etat: (S) => trois(S, 'jeu', 25) }, PROPRE],
-    [{ texte: 'Un grand projet terminé', onglet: 'projets', etat: (S) => [Object.keys(S.projets).length, 1] }, { texte: 'Les trois affaires du faux au niveau 25', onglet: 'affaires', etat: (S) => trois(S, 'faux', 25) }, PROPRE],
-    [{ texte: 'Trois grands projets terminés', onglet: 'projets', etat: (S) => [Object.keys(S.projets).length, 3] }, { texte: 'Les trois affaires du réseau au niveau 25', onglet: 'affaires', etat: (S) => trois(S, 'cyber', 25) }, PROPRE],
+    [{ texte: 'Première affaire au niveau 25', onglet: 'affaires', cible: 'rue0', etat: (S) => [niv(S, 'rue0'), 25] }, { texte: 'Un commerce pour blanchir', onglet: 'facades', cible: 'laverie', etat: (S) => [Object.keys(S.facades).length, 1] }, { texte: 'Un chantier terminé', onglet: 'affaires', cible: 'rue0', etat: (S) => [S.faits.chantiers, 1] }],
+    [trois('Les trois affaires de la rue au niveau 25', 'rue', 25), { texte: 'Une deuxième marchandise', onglet: 'produits', cible: 'produits', etat: (S) => [Object.keys(S.produits).length, 1] }],
+    [{ texte: 'Un lieutenant recruté', onglet: 'equipe', cible: 'hommes', etat: (S) => [Object.keys(S.hommes).length, 1] }, { texte: 'Trois coups réussis', onglet: 'equipe', cible: 'coups', etat: (S) => [S.coupsReussis, 3] }, { texte: 'Trois sortes de commerces', onglet: 'facades', cible: 'commerces', etat: (S) => [Object.keys(S.facades).length, 3] }, PROPRE],
+    [{ texte: 'Dix armes', onglet: 'arsenal', cible: 'arsenal', etat: (S) => [arsenal.armes(S), 10] }, trois('Les trois affaires de la contrebande au niveau 25', 'contrebande', 25), PROPRE],
+    [{ texte: 'Deux zones aménagées', onglet: 'carte', cible: 'zone', etat: (S) => [Object.keys(S.amenages).filter((i) => S.zones[i].o === 'moi').length, 2] }, { texte: 'Un lieutenant responsable d\'une zone', onglet: 'carte', cible: 'zone', etat: (S) => [Object.keys(S.hommes).filter((h) => gestion.poste(S, h) >= 0).length, 1] }, { texte: 'Un lieutenant à 70 de loyauté', onglet: 'equipe', cible: 'hommes', etat: (S) => [Math.round(Math.max(0, ...Object.values(S.hommes).map((h) => h.loyaute))), 70] }, PROPRE],
+    [{ texte: 'Trois contrats remplis', onglet: 'equipe', cible: 'contrats', etat: (S) => [S.contratsFaits, 3] }, trois('Les trois affaires du jeu au niveau 25', 'jeu', 25), PROPRE],
+    [{ texte: 'Un grand projet terminé', onglet: 'projets', cible: 'projets', etat: (S) => [Object.keys(S.projets).length, 1] }, trois('Les trois affaires du faux au niveau 25', 'faux', 25), PROPRE],
+    [{ texte: 'Trois grands projets terminés', onglet: 'projets', cible: 'projets', etat: (S) => [Object.keys(S.projets).length, 3] }, trois('Les trois affaires du réseau au niveau 25', 'cyber', 25), PROPRE],
   ];
   // Tout ce qu'il faut avant de pouvoir payer le grade suivant.
   function epreuves(S) {
-    const l = S.rang < S.rangMax ? [] : (EPREUVES[S.rang] || []).map((e) => ({ texte: e.texte, onglet: e.onglet, a: e.etat(S)[0], sur: e.etat(S)[1] }));
+    const l = S.rang < S.rangMax ? [] : (EPREUVES[S.rang] || []).map((e) => ({ texte: e.texte, onglet: e.onglet, cible: typeof e.cible === 'function' ? e.cible(S) : e.cible, a: e.etat(S)[0], sur: e.etat(S)[1] }));
     const n = zonesRequises(S), d = S.rang >= 1 && S.rang < 9 ? X.PALIERS[S.rang].length : 0;
-    if (S.rang >= 1) l.unshift({ texte: 'Décisions de ton grade', onglet: 'decisions', a: Math.max(0, d - decisionsRestantes(S).length), sur: d }, { texte: `${n} zones contrôlées`, onglet: 'carte', a: Z.controlees(S), sur: n });
+    if (S.rang >= 1) l.unshift({ texte: 'Décisions de ton grade', onglet: 'decisions', cible: 'decisions', a: Math.max(0, d - decisionsRestantes(S).length), sur: d }, { texte: `${n} zones contrôlées`, onglet: 'carte', cible: 'carte', a: Z.controlees(S), sur: n });
     return l.map((e) => ({ ...e, ok: e.a >= e.sur }));
   }
+  // Ce qu'il reste de plus utile à faire : une décision qui n'est pas encore arrivée ne se montre qu'en dernier.
+  function resteAFaire(S) { const l = epreuves(S).filter((e) => !e.ok); return l.find((e) => e.onglet !== 'decisions' || decisionsEnAttente(S).length) || l[0] || null; }
   function monter(S) {
     if (S.rang >= 8 || S.justice || epreuves(S).some((e) => !e.ok) || !payer(S, 'propre', coutRang(S))) return false;
     S.rang++; S.rangMax = Math.max(S.rangMax, S.rang); S.jourRang = S.jours;
     noter(S, `Te voilà ${D.RANGS[S.rang].nom.toLowerCase()}.`, 'bon');
     if (S.rang === 8 && !S.conquises.includes(S.ville)) {
-      S.conquises.push(S.ville); noter(S, `${V[S.ville].nom} est à toi. Revenus +15 % pour toute la lignée.`, 'bon');
+      S.conquises.push(S.ville); S.une = S.conquises.length === D.VILLES.length ? 'cinq' : 'sacre'; noter(S, `${V[S.ville].nom} est à toi. Revenus +15 % pour toute la lignée.`, 'bon');
     }
     return true;
   }
@@ -454,14 +495,15 @@
   // ---- Police, chantiers, calendrier -------------------------------------
   const police = B.creer({ D, M, V, JOUR: ECO.JOUR, niv, niveauMilieu, ferme, mode, perk, atout, mods, effetProduit, effetMarche, payer, ref, noter, fidelite, gestion: () => gestion, arsenal: () => arsenal, air: (S) => temps.air(S) });
   const chantiers = L.creer({ niv, nbPaliers, payer, ref, noter, ouvert, nomAffaire, A, cout: coutAmelio, gestion: () => gestion, AMELIO_MAX });
-  const temps = J.creer({ V, D, noter, ref, gagnerPropre: (S, x) => { S.propre += x; }, instruire, patronAttend, FACADES });
+  const temps = J.creer({ V, D, noter, ref, gagnerPropre: (S, x) => { S.propre += x; }, instruire, patronAttend, zonePrenable: (S) => S.zones.some((z, i) => !Z.empeche(S, i)), FACADES });
 
   // ---- Territoire --------------------------------------------------------
   const arsenal = R.creer({ payer, prix, effectif: (S) => Z.effectif(S), indiceVille: (S) => D.VILLES.findIndex((v) => v.id === S.ville) });
   const Z = G.creer({ payer, prix, ref, ECO, chauffer, instruire, noter, arsenal, gestion: () => gestion, ouvert });
   const gestion = E.creer({ revenuBase, payer, ref, noter, instruire, fidelite, gagner, territoire: Z, G, ouvert, chantiers });
   const zonesRequises = (S) => G.BESOIN[S.rang + 1] || 0;
-  const vie = W.creer({ revenuBase, gainDeal, gagner, chauffer, instruire, noter, prix, fidelite, niv });
+  const deVille = (S, txt) => txt.replaceAll('{dore}', V[S.ville].dore).replaceAll('{dame}', V[S.ville].dame); // les mots qui changent d'une ville à l'autre
+  const vie = W.creer({ revenuBase, gainDeal, gagner, chauffer, instruire, noter, prix, fidelite, niv, deVille });
 
   // ---- Coups -------------------------------------------------------------
   const maxCoups = (S) => 1 + atout(S, 'reseau');
@@ -512,26 +554,32 @@
   }
 
   // ---- Évènements --------------------------------------------------------
-  const defEvt = (id) => id === D.TRAHISON.id ? D.TRAHISON : D.EVENEMENTS.find((e) => e.id === id);
+  // Une fois sur deux, l'histoire continue : mêmes réponses, mêmes effets, autres mots (suites.js).
+  const EVT = parId([...D.EVENEMENTS, D.TRAHISON]), BIS = Object.fromEntries(Object.values(EVT).filter((e) => SUITES[e.id]).map((e) => { const [texte, ...l] = SUITES[e.id];
+    return [e.id, { ...e, texte, choix: e.choix.map((c, i) => ({ ...c, ok: { ...c.ok, r: l[i][0] }, ...(c.ko ? { ko: { ...c.ko, r: l[i][1] } } : {}) })) }]; }));
+  const defEvt = (id, bis) => (bis && BIS[id]) || EVT[id];
+  function appeler(S, id, homme) { const n = S.entendus[id] || 0; S.entendus[id] = n + 1; S.evenement = { id, homme, bis: n % 2 === 1 }; }
+  const RECUL = 12; // appels entre une histoire et sa suite, au moins
   function tirerEvenement(S, rng) {
     const ids = Object.keys(S.hommes);
     const traitre = ids.find((h) => S.hommes[h].loyaute < 25);
-    if (traitre) { S.evenement = { id: D.TRAHISON.id, homme: traitre }; return; }
-    // Personne ne rappelle avant que tous les autres aient appelé.
-    const tous = D.EVENEMENTS.filter((e) => e.rang <= S.rang && (!e.homme || ids.length) && (!e.dure || vendDur(S)) && (!e.dossier || S.dossier >= e.dossier));
-    let poss = tous.filter((e) => !S.vus.includes(e.id));
+    if (traitre) { appeler(S, D.TRAHISON.id, traitre); return; }
+    // D'abord ceux qui ont encore du neuf à dire : leur histoire, puis sa suite, mais pas deux fois de près. Ensuite, chacun son tour.
+    const tous = D.EVENEMENTS.filter((e) => e.rang <= S.rang && (!e.homme || ids.length) && (!e.dure || vendDur(S)) && (!e.dossier || S.dossier >= e.dossier) && !(e.sauf || []).includes(S.ville));
+    const depuis = S.vus.slice(-RECUL); let poss = tous.filter((e) => (S.entendus[e.id] || 0) < 2 && !depuis.includes(e.id));
+    if (!poss.length) poss = tous.filter((e) => !S.vus.includes(e.id));
     if (!poss.length) { S.vus = S.vus.slice(-3); poss = tous.filter((e) => !S.vus.includes(e.id)); }
     const e = poss[Math.min(poss.length - 1, Math.floor(rng() * poss.length))];
-    S.evenement = { id: e.id, homme: e.homme ? ids[Math.floor(rng() * ids.length)] : null };
+    appeler(S, e.id, e.homme ? ids[Math.floor(rng() * ids.length)] : null);
     S.vus.push(e.id);
   }
   function texteEvt(S, txt) {
-    txt = txt.replaceAll('{dore}', V[S.ville].dore);
+    txt = deVille(S, txt);
     const h = S.evenement && S.evenement.homme; return h ? txt.replaceAll('{h}', H[h].nom) : txt; }
   function choisir(S, i, rng) {
     if (!S.evenement || S.justice) return null;
-    const c = defEvt(S.evenement.id).choix[i];
-    if (!c) return null;
+    const c = defEvt(S.evenement.id, S.evenement.bis).choix[i], m = c && manqueAppel(S, i);
+    if (!c || m && !m.ouverte) return null;
     const reussi = c.p === undefined || rng() < c.p, e = reussi ? c.ok : echec(c);
     immediat(S, e);
     if (e.mult) S.effets.push({ val: e.mult[0], fin: S.t + e.mult[1] });
@@ -541,7 +589,7 @@
       if (e.depart) { delete S.hommes[h]; S.departs++; }
     }
     const texte = texteEvt(S, e.r);
-    noter(S, texte, reussi ? 'bon' : 'mauvais');
+    noter(S, texte, reussi ? 'bon' : 'mauvais', texteEvt(S, defEvt(S.evenement.id).qui));
     S.evenement = null; S.faits.appels++; S.prochainEvt = S.t + 300 + rng() * 240;
     return { reussi, texte };
   }
@@ -581,9 +629,9 @@
   const partAbsence = (S) => Math.min(0.5, EQ.absencePart + 0.005 * perk(S, 'contrebande') + 0.02 * atout(S, 'insomnie'));
   // Pendant l'absence : gains réduits et plafonnés, jamais de descente. Les chantiers, les coups et les placements, eux, continuent pour de vrai.
   function absence(S, dt, rng) {
-    if (S.justice) return null;
-    if (S.descente) police.rafle(S); // partir n'arrête pas les camionnettes
-    if (S.attaque) Z.subir(S, rng); // ni les hommes déjà en route
+    if (S.justice || !(dt > 0)) return null; // l'horloge de la machine peut reculer
+    if (S.descente && S.t + dt >= S.descente.fin) police.rafle(S); // partir n'arrête pas les camionnettes ; revenir à temps, si
+    if (S.attaque && S.t + dt >= S.attaque.fin) Z.subir(S, rng); // ni les hommes déjà en route
     if (S.justice) return null;
     const eff = Math.min(dt, heuresAbsence(S) * 3600) * partAbsence(S), jours = eff / ECO.JOUR;
     const rev = revenuBase(S), lav = debitBlanchi(S, rev);
@@ -596,13 +644,14 @@
     if (S.justice) { S.justice = null; S.dossier = Math.max(d, 95); }
     S.prochainEvt = Math.max(S.prochainEvt, S.t + 20); S.prochainJackpot = S.t + 60; S.calme = Math.max(S.calme, S.t + 2 * ECO.JOUR);
     if (S.contrat) S.contrat.fin += dt;
+    Object.values(S.clans).forEach((c) => { if (c.treve > S.t - dt) c.treve += dt; }); // une trêve se compte en temps de jeu, comme un contrat
     S.prochainRaid = Math.max(S.prochainRaid, S.t + 240); // aucune nouvelle attaque en ton absence
     S.rencontre = null; S.prochaineRencontre = S.t + 30;
     return { sale, propre, dt, jours, finis };
   }
 
   // ---- Héritage ----------------------------------------------------------
-  const GARDES = ['gagneTotal', 'rangMax', 'conquises', 'atouts', 'succes', 'clics', 'rafles', 'coupsReussis', 'departs', 'part', 'peines', 'cartons', 'aides', 'aideCoupee', 'look', 'chien', 'croises', 'faits', 'journees', 'parees', 'vus', 'dernierAir'];
+  const GARDES = ['gagneTotal', 'rangMax', 'conquises', 'atouts', 'succes', 'clics', 'rafles', 'coupsReussis', 'departs', 'part', 'peines', 'cartons', 'aides', 'aideCoupee', 'look', 'chien', 'croises', 'faits', 'journees', 'parees', 'vus', 'entendus', 'dernierAir', 'fichier', 'rappel', 'matin', 'seances'];
   const pointsHeritage = (S) => S.rang < EQ.rangHeritage ? 0 : Math.floor(5 * (1 + S.gagne / EQ.heritageSeuil) ** EQ.heritageExp);
   const villesOuvertes = (S, gen) => D.VILLES.filter((v) => v.gen <= gen);
   function passerLaMain(S, ville) {
@@ -610,8 +659,8 @@
     if (!pts || S.justice || !V[ville] || V[ville].gen > S.generation + 1) return null;
     const N = nouveau();
     GARDES.forEach((k) => { N[k] = S[k]; });
-    N.ville = ville; N.generation = S.generation + 1;
-    N.heritage = S.heritage + pts; N.heritageTotal = S.heritageTotal + pts;
+    N.ville = ville; N.generation = S.generation + 1; N.vies = [...S.vies, vecu(S, 'main')].slice(-12); naitre(N); N.une = 'main';
+    N.heritage = S.heritage + pts; N.heritageTotal = S.heritageTotal + pts; N.prochainAir = 6; // on laisse le temps de poser ses valises
     appliquerCarnet(N);
     noter(N, `Génération ${N.generation}. ${V[ville].nom}, ${V[ville].annee}. Tout est à refaire, sauf le nom.`, 'bon');
     return N;
@@ -641,9 +690,12 @@
     S.calme = S.t + 5 * ECO.JOUR; S.faits.chantiers = Object.values(S.amelio).reduce((a, b) => a + b, 0); S.placements.forEach((p) => { p.fin = Math.min(p.fin, S.t + 60); });
     noter(S, 'La police a changé de méthode : elle débarque sans attendre 100 de chaleur, et elle n\'oublie plus rien.', 'mauvais');
   }
+  // Changer de format : ajouter 1 à FORMAT et un pas à la fin de PAS (PAS[n] mène de n à n + 1), et garder une partie de l'ancien format dans les tests.
+  const FORMAT = 3, PAS = [null, convertir, adapter], format = (o) => (Number.isInteger(o.eco) && o.eco > 0 ? o.eco : 1);
+  const tropRecente = (texte) => { try { const o = JSON.parse(texte); return estObjet(o) && format(o) > FORMAT; } catch { return false; } };
   function charger(texte) {
     let o; try { o = JSON.parse(texte); } catch { return null; }
-    if (!estObjet(o) || o.v !== 1) return null;
+    if (!estObjet(o) || o.v !== 1 || format(o) > FORMAT) return null;
     const S = nouveau();
     for (const k of Object.keys(S)) {
       if (['zones', 'clans', 'attaque'].includes(k) || k === 'evenement' || k === 'justice' || k === 'bonusPeine' || !(k in o)) continue;
@@ -667,8 +719,14 @@
     S.coups = S.coups.filter((c) => c && C[c.id] && Number.isFinite(c.fin));
     S.placements = S.placements.filter((p) => p && I[p.id] && Number.isFinite(p.mise) && p.mise >= 0 && Number.isFinite(p.fin));
     S.effets = S.effets.filter((e) => e && Number.isFinite(e.val) && Number.isFinite(e.fin)); S.vus = S.vus.filter((id) => typeof id === 'string').slice(-200);
-    S.journal = S.journal.filter((j) => j && typeof j.texte === 'string').slice(0, 30);
+    S.entendus = o.entendus ? nombres(S.entendus, EVT) : Object.fromEntries(S.vus.filter((id) => EVT[id]).map((id) => [id, 1])); // parties d'avant les suites : ceux qui ont déjà appelé continuent leur histoire
+    S.journal = S.journal.filter((x) => x && typeof x.texte === 'string').slice(0, 30).map((x) => ({ texte: x.texte, qui: typeof x.qui === 'string' ? x.qui : '', ton: String(x.ton || ''), t: num(x.t) ? x.t : 0, j: num(x.j) ? x.j : -1, n: Number.isInteger(x.n) && x.n > 1 ? x.n : 1 }));
     S.conquises = [...new Set(S.conquises.filter((v) => V[v]))];
+    S.vies = S.vies.filter((v) => v && V[v.ville] && [v.de, v.a, v.rang, v.descentes, v.parees].every(num) && D.RANGS[v.rang]).slice(-12);
+    S.seances = S.seances.filter((x) => x && typeof x.j === 'string' && num(x.s) && num(x.r)).slice(-120);
+    if (![S.debut.an, S.debut.n, S.debut.p].every(num)) S.debut = { an: 0, n: 0, p: 0 };
+    if (!(typeof S.matin.cle === 'string' && Array.isArray(S.matin.z) && num(S.matin.p) && num(S.matin.r))) S.matin = {};
+    if (['sacre', 'cinq', 'chute'].includes(o.une) || ['evasion', 'main'].includes(o.une) && S.vies.length) S.une = o.une;
     if (!V[S.ville]) S.ville = 'marseille';
     S.rang = Math.min(8, Math.floor(S.rang)); Z.valider(S, o); S.troupes = Math.floor(S.troupes);
     S.arsenal = nombres(S.arsenal, parId([...R.ARMES, ...R.VEHICULES]));
@@ -689,14 +747,15 @@
     if ([0.5, 0.75].includes(o.peine)) S.peine = o.peine;
     if (['allies', 'droit'].includes(o.bonusPeine)) S.bonusPeine = o.bonusPeine;
     const e = o.evenement;
-    if (estObjet(e) && defEvt(e.id) && (!defEvt(e.id).homme || S.hommes[e.homme])) S.evenement = { id: e.id, homme: e.homme || null };
+    if (estObjet(e) && defEvt(e.id) && (!defEvt(e.id).homme || S.hommes[e.homme])) S.evenement = { id: e.id, homme: e.homme || null, bis: e.bis === true };
     gestion.valider(S, o); vie.valider(S, o); police.valider(S, o); temps.valider(S, o); chantiers.valider(S, o);
-    if (o.eco !== 2 && o.eco !== 3) convertir(S); if (o.eco !== 3) adapter(S);
+    for (let n = format(o); n < FORMAT; n++) PAS[n](S);
+    S.eco = FORMAT;
     return S;
   }
 
-  const Moteur = { EQ, ECO, ref, bilan, echec, multHomme, MODES, AFFAIRES, FACADES, CONTACTS, CONTACT_MAX, AMELIO_MAX, LOYAUTE, D, X, B, L, J, police, chantiers, temps, mods, decisionsRestantes, decisionsEnAttente, decider, instruire, moinsFidele, chanceProces, plaider, restes, purger, retour, V, M, H, C, T,
-    nouveau, charger, tick, absence, dealer, attenteClient, gainDeal, revenu, revenuBase, revenuAffaire, multEffets, multGlobal, niv, niveauMilieu, perk, mode, ferme, verrou,
+  const Moteur = { EQ, ECO, ref, decouvert, manqueAppel, bilan, echec, multHomme, MODES, AFFAIRES, FACADES, CONTACTS, CONTACT_MAX, AMELIO_MAX, LOYAUTE, D, X, B, L, J, police, chantiers, temps, mods, decisionsRestantes, decisionsEnAttente, decider, instruire, moinsFidele, chanceProces, plaider, restes, purger, vecu, pointer, retour, V, M, H, C, T,
+    nouveau, charger, tropRecente, auGrade, resteAFaire, tick, absence, dealer, attenteClient, gainDeal, revenu, revenuBase, revenuAffaire, revenuMilieu, multEffets, multGlobal, niv, niveauMilieu, perk, mode, ferme, verrou,
     prochainPalier, nomAffaire, capacite, commission, debitBlanchi, lotAffaire, lotFacade, acheterAffaire, acheterFacade,
     coutAmelio, coutContact, plafondContact, corrompre, rangHomme, coutHomme, recruter, coutPrime, prime, coutRang, monter,
     maxCoups, rangCoup, chanceCoup, gainCoup, lancerCoup, gainAffaire, gainFacade, gainAmelio, attentePour, nomFacade, nomPlacement, plafondMise, mise, placer, P, Q, N, F, G, Z, R, arsenal, E, gestion, vie, OUVERTURES, ouvert, epreuves, zonesRequises, gainVente, effetFournisseur, fournisseur, coupe, coutFournisseur, gererFournisseur, MARGE_MAX, limiteFacade, patronAttend, patron, coutNego, effetNego, negocier, nomProduit, nomQuartier, quartiers, vendu, clients, gainQuartier, effetMarche, vendDur, connait, coutProduit, debloquerProduit, vendre,

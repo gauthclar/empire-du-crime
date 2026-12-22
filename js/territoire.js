@@ -5,7 +5,7 @@
   const CLANS = [
     { id: 'casta', nom: 'Les frères Casta', court: 'Casta', texte: 'Bagarreurs et susceptibles. Attaquent souvent.', rel: -25, ardeur: 1.4 },
     { id: 'anciens', nom: 'Les Anciens', court: 'Anciens', texte: 'Riches, patients, sensibles aux bonnes manières.', rel: 10, ardeur: 0.6 },
-    { id: 'dockers', nom: 'Le clan des Docks', court: 'Docks', texte: 'Tiennent les quais. Loyaux envers qui tient parole.', rel: 0, ardeur: 1 },
+    { id: 'dockers', nom: 'Les gars des Docks', court: 'Docks', texte: 'Tiennent les quais. Loyaux envers qui tient parole.', rel: 0, ardeur: 1 },
   ];
   // Grille 4 x 3 : type de clientèle (voir QUARTIERS), occupant et force de départ.
   const DEPART = [
@@ -97,6 +97,7 @@
       if (o && enTreve(S, o)) return 'Une trêve est en cours avec ce clan.';
       return '';
     }
+    const perdus = (n) => (n > 1 ? `${n} hommes perdus` : n ? 'Un homme perdu' : 'Aucun homme perdu');
     // Ce que coûte une attaque : les hommes perdus si elle rate, et le reste dans tous les cas.
     const apresDefaite = (S, n) => Math.floor(n * (1 - 0.55 * arsenal.pertes(S)));
     const risque = (S, i) => ({ perdus: S.troupes - apresDefaite(S, S.troupes), chaleur: S.zones[i].o ? 7 : 3, relations: S.zones[i].o ? 20 : 0 });
@@ -110,10 +111,10 @@
         z.o = 'moi'; z.f = garnison; S.troupes = reste - garnison; S.faits.zones++;
         if (S.attaque && S.attaque.zone === i) S.attaque = null;
         if (avant && !zonesDe(S, avant)) noter(S, `${clan(avant).nom} n'ont plus rien. La ville retient la leçon.`, 'bon');
-        return { reussi: true, texte: `${nom} est à toi. ${n - reste} hommes perdus.` };
+        return { reussi: true, texte: `Une zone de plus : ${nom}. ${perdus(n - reste)}.` };
       }
       S.troupes = apresDefaite(S, n); z.f = Math.max(1, Math.round(z.f * 0.7));
-      return { reussi: false, texte: `Repoussés à ${nom}. ${n - S.troupes} hommes perdus, mais en face aussi, ça saigne.` };
+      return { reussi: false, texte: `Repoussés devant ${nom}. ${perdus(n - S.troupes)}, mais en face aussi, ça saigne.` };
     }
     // n > 0 : de la réserve vers la zone ; n < 0 : l'inverse, en laissant toujours un homme.
     function deplacer(S, i, n) {
@@ -125,7 +126,7 @@
     function racheter(S, i) {
       if (S.justice || !S.zones[i] || S.zones[i].o || !aPortee(S, i) || !payer(S, 'sale', coutZone(S))) return null;
       S.zones[i] = { o: 'moi', f: Math.max(1, Math.floor(S.zones[i].f / 2)) }; S.faits.zones++;
-      return { reussi: true, texte: `${carte(S.ville)[i].nom} passe sous ta protection, sans un coup de feu.` };
+      return { reussi: true, texte: `Une zone de plus : ${carte(S.ville)[i].nom}. Sans un coup de feu.` };
     }
 
     // ---- Diplomatie
@@ -153,6 +154,9 @@
       return { reussi: false, texte: trahison ? 'Alliance rompue. Toute la ville sait maintenant ce que vaut ta parole.' : 'Trêve rompue. Ils s\'en souviendront.' };
     }
 
+    // Une décision ou un appel change ce qu'un clan pense de toi, et parfois le nombre des siens.
+    function toucher(S, id, rel, reste = 1) { const c = S.clans[id]; c.rel = Math.max(-100, Math.min(100, c.rel + rel)); S.zones.forEach((z) => { if (z.o === id) z.f = Math.max(1, z.f * reste); }); }
+
     // ---- Le temps qui passe
     const plafond = (S) => 10 + 3 * S.rang;
     function passer(S, dt, rng) {
@@ -174,14 +178,37 @@
         noter(S, `${c.nom} ont pris ${carte(S.ville)[i].nom}.`, 'mauvais');
       }
     }
-    const defense = (S, i) => S.zones[i].f * arsenal.puissance(S) * gestion().defense(S, i);
+    // Perdre une zone, c'est aussi perdre sa caisse : une part de l'argent sale, trois jours de recettes au plus.
+    const CAISSE = 0.15, caisse = (S) => Math.min(S.sale * CAISSE, 3 * ref(S));
+    // Ce qu'on peut répondre à une attaque : on ne gagne pas toujours, on choisit ce qu'on perd.
+    const CEDER = 25, DENONCER = { p: 0.6, chaleur: 8, dossier: 2, rel: 25 };
+    const tenir = (S, plus) => 1 - proba(S.attaque.force, defense(S, S.attaque.zone, plus));
+    function ripostes(S) {
+      const a = S.attaque; if (!a || S.justice || S.zones[a.zone].o !== 'moi') return [];
+      return [{ id: 'renfort', nom: 'Envoyer toute la réserve', hommes: S.troupes, p: tenir(S, S.troupes), refus: S.troupes ? '' : 'Ta réserve est vide.' },
+        { id: 'treve', nom: 'Payer une trêve', cout: coutDiplo(S, 'treve'), refus: refusDiplo(S, a.de, 'treve') },
+        { id: 'ceder', nom: 'Leur laisser la zone', hommes: S.zones[a.zone].f, rel: CEDER, refus: miennes(S) > 1 ? '' : 'C\'est ta dernière zone.' },
+        { id: 'denoncer', nom: 'Donner leur adresse à la police', ...DENONCER, refus: '' }];
+    }
+    function riposter(S, id, rng) {
+      const c = ripostes(S).find((x) => x.id === id); if (!c || c.refus) return null;
+      const a = S.attaque, z = S.zones[a.zone], nom = carte(S.ville)[a.zone].nom, e = S.clans[a.de], qui = clan(a.de).nom;
+      if (id === 'treve') return negocierClan(S, a.de, 'treve');
+      if (id === 'ceder') { const n = Math.round(z.f); gestion().chute(S, a.zone); S.troupes += n; z.o = a.de; z.f = Math.max(2, Math.round(a.force * 0.6)); e.rel = Math.min(100, e.rel + c.rel); S.attaque = null; return { reussi: true, texte: `Zone cédée sans un cri : ${nom}. Ils t'ont laissé le temps de prendre la cafetière.` }; }
+      if (id === 'renfort') { deplacer(S, a.zone, S.troupes); return subir(S, rng) ? { reussi: true, texte: `${qui} ont compté tes hommes, puis leurs places dans les voitures.` } : { reussi: false, texte: 'Ils étaient plus nombreux, et ils n\'avaient rien d\'autre de prévu ce soir.' }; }
+      if (rng() < c.p) { S.attaque = null; chauffer(S, c.chaleur); instruire(S, c.dossier); return { reussi: true, texte: 'Un barrage, trois contrôles de papiers, une soirée gâchée. La leur.' }; }
+      e.rel = Math.max(-100, e.rel - c.rel); const tenu = subir(S, rng); return { reussi: false, texte: `La police a noté l'adresse. C'était la sienne. ${tenu ? 'Tes hommes ont tenu sans elle.' : 'Eux ont trouvé la tienne.'}` };
+    }
+    const defense = (S, i, plus = 0) => (S.zones[i].f + plus) * arsenal.puissance(S) * gestion().defense(S, i);
     const chanceTenir = (S) => S.attaque ? 1 - proba(S.attaque.force, defense(S, S.attaque.zone)) : 1;
+    // Le compte à rebours est fini. Rend vrai si la zone a tenu.
     function subir(S, rng) {
       const a = S.attaque, z = S.zones[a.zone], nom = carte(S.ville)[a.zone].nom; S.attaque = null;
-      if (z.o !== 'moi') return;
+      if (z.o !== 'moi') return true;
       chauffer(S, 4);
-      if (rng() < 1 - proba(a.force, defense(S, a.zone))) { z.f = Math.max(1, Math.round(z.f * 0.75)); noter(S, `${nom} a tenu bon. ${clan(a.de).nom} rentrent chez eux.`, 'bon'); }
-      else if (miennes(S) > 1) { gestion().chute(S, a.zone); z.o = a.de; z.f = Math.max(2, Math.round(a.force * 0.6)); noter(S, `${nom} est tombé. ${clan(a.de).nom} y ont mis leurs guetteurs.`, 'mauvais'); }
+      if (rng() < 1 - proba(a.force, defense(S, a.zone))) { z.f = Math.max(1, Math.round(z.f * 0.75)); noter(S, `Attaque repoussée : ${nom}. ${clan(a.de).nom} rentrent chez eux.`, 'bon'); return true; }
+      if (miennes(S) < 2) return true;
+      S.sale -= caisse(S); gestion().chute(S, a.zone); z.o = a.de; z.f = Math.max(2, Math.round(a.force * 0.6)); noter(S, `Zone perdue : ${nom}. ${clan(a.de).nom} y ont mis leurs guetteurs, et la main sur la caisse.`, 'mauvais'); return false;
     }
     function donner(S, n) { for (const i of ORDRE) { if (miennes(S) >= n) break; if (S.zones[i].o !== 'moi') S.zones[i] = { o: 'moi', f: 3 + S.rang }; } }
     function valider(S, o) {
@@ -193,7 +220,7 @@
       const a = o.attaque; if (ok && a && estClan(a.de) && S.zones[a.zone] && Number.isFinite(a.force) && Number.isFinite(a.fin)) S.attaque = { de: a.de, zone: a.zone, force: a.force, fin: a.fin };
     }
     return { clan, miennes, allie, controlees, zonesDe, types, aPortee, enTreve, effectif, solde, multiplicateur, coutHommes, engager, renfortAllie, force, chance, risque, empeche, attaquer, deplacer,
-      coutZone, racheter, TREVE, coutDiplo, refusDiplo, negocierClan, passer, subir, chanceTenir, donner, valider };
+      coutZone, racheter, TREVE, coutDiplo, refusDiplo, negocierClan, toucher, ripostes, riposter, caisse, passer, subir, chanceTenir, donner, valider };
   }
   const X = { CLANS, NOMS, BESOIN, DEPART, carte, zonesDepart, clansDepart, creer };
   if (typeof module !== 'undefined' && module.exports) module.exports = X;
