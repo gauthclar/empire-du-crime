@@ -78,16 +78,20 @@
       noms: ['du crack', 'de l\'héroïne', 'du crack', 'de la meth', 'du vide liquide'] },
   ];
 
-  // rang : rang minimum. L'ordre donne aussi l'échelle économique.
+  // x : affaire (0 à 23) dont le commerce reprend l'échelle de prix ; son rang est celui de cette affaire.
+  // noms : facultatif, un par ville, dans l'ordre de VILLES.
   const FACADES = [
-    { id: 'laverie', nom: 'Laverie', texte: 'Des tambours qui tournent à vide toute la nuit.' },
-    { id: 'snack', nom: 'Snack', texte: 'Trois clients, quatre cents additions.' },
-    { id: 'lavage', nom: 'Lavage auto', texte: 'La même voiture passe douze fois par jour.' },
-    { id: 'salon', nom: 'Salon de coiffure', texte: 'Coupes au prix du marché, si le marché était fou.' },
-    { id: 'restaurant', nom: 'Restaurant étoilé', texte: 'La cave vaut plus cher que l\'immeuble.' },
-    { id: 'galerie', nom: 'Galerie d\'art', texte: 'Un point rouge sur une toile blanche, vendue deux fois.' },
-    { id: 'club', nom: 'Club de football', texte: 'Un avant-centre que personne n\'a jamais vu jouer.' },
-    { id: 'fondation', nom: 'Fondation caritative', texte: 'Les enfants sourient sur la brochure.' },
+    { id: 'laverie', x: 0, nom: 'Laverie', texte: 'Des tambours qui tournent à vide toute la nuit.' },
+    { id: 'kebab', x: 1, nom: 'Kebab', texte: 'La broche tourne jour et nuit. La caisse enregistreuse aussi.',
+      noms: ['Kebab', 'Delicatessen', 'Kebab de la plage', 'Kebab de Shinjuku', 'Kebab moléculaire'] },
+    { id: 'snack', x: 3, nom: 'Snack', texte: 'Trois clients, quatre cents additions.' },
+    { id: 'barber', x: 4, nom: 'Barber shop', texte: 'Six fauteuils, douze barbiers, zéro client. Le dégradé est à cent balles.' },
+    { id: 'lavage', x: 6, nom: 'Lavage auto', texte: 'La même voiture passe douze fois par jour.' },
+    { id: 'salon', x: 9, nom: 'Salon de coiffure', texte: 'Coupes au prix du marché, si le marché était fou.' },
+    { id: 'restaurant', x: 12, nom: 'Restaurant étoilé', texte: 'La cave vaut plus cher que l\'immeuble.' },
+    { id: 'galerie', x: 15, nom: 'Galerie d\'art', texte: 'Un point rouge sur une toile blanche, vendue deux fois.' },
+    { id: 'club', x: 18, nom: 'Club de football', texte: 'Un avant-centre que personne n\'a jamais vu jouer.' },
+    { id: 'fondation', x: 21, nom: 'Fondation caritative', texte: 'Les enfants sourient sur la brochure.' },
   ];
 
   /* Placements : on mise de l'argent sale, il ressort propre (ou pas).

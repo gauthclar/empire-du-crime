@@ -28,7 +28,7 @@
   } });
   const parId = (liste) => Object.fromEntries(liste.map((e) => [e.id, e]));
   const A = parId(AFFAIRES), M = parId(D.MILIEUX), H = parId(D.HOMMES), C = parId(D.COUPS);
-  const FACADES = D.FACADES.map((f, i) => ({ ...f, rang: i, cout: 5 * AFFAIRES[i * 3].cout, cap: 3 * AFFAIRES[i * 3].rev }));
+  const FACADES = D.FACADES.map((f) => ({ ...f, rang: AFFAIRES[f.x].rang, cout: 5 * AFFAIRES[f.x].cout, cap: 3 * AFFAIRES[f.x].rev }));
   const CONTACTS = D.CONTACTS.map((c) => ({ ...c, cout: 4 * AFFAIRES[c.rang * 3].cout }));
   const F = parId(FACADES), K = parId(CONTACTS), T = parId(D.ATOUTS), V = parId(D.VILLES), I = parId(D.PLACEMENTS), P = parId(D.PRODUITS);
   const CONTACT_MAX = 10, AMELIO_MAX = 6;
@@ -198,6 +198,8 @@
   }
   function gagner(S, x) { S.sale += x; S.gagne += x; S.gagneTotal += x; }
   function dealer(S) { const g = gainDeal(S); gagner(S, g); S.clics++; return g; }
+
+  const nomFacade = (S, f) => f.noms ? f.noms[D.VILLES.findIndex((v) => v.id === S.ville)] : f.nom;
 
   // ---- Blanchiment -------------------------------------------------------
   function capacite(S) {
@@ -479,7 +481,7 @@
     nouveau, charger, tick, absence, dealer, gainDeal, revenu, revenuBase, revenuAffaire, multEffets, multGlobal, niv, niveauMilieu, perk, mode, ferme,
     prochainPalier, nomAffaire, capacite, commission, debitBlanchi, lotAffaire, lotFacade, acheterAffaire, acheterFacade,
     coutAmelio, ameliorer, coutContact, corrompre, rangHomme, coutHomme, recruter, coutPrime, prime, coutRang, monter,
-    exposition, protection, cibleChaleur, coutEtouffer, etouffer, rafle, maxCoups, rangCoup, chanceCoup, gainCoup, lancerCoup, nomPlacement, placer, P, nomProduit, connait, coutProduit, debloquerProduit, vendre,
+    exposition, protection, cibleChaleur, coutEtouffer, etouffer, rafle, maxCoups, rangCoup, chanceCoup, gainCoup, lancerCoup, nomFacade, nomPlacement, placer, P, nomProduit, connait, coutProduit, debloquerProduit, vendre,
     defEvt, texteEvt, tirerEvenement, choisir, heuresAbsence, partAbsence, pointsHeritage, villesOuvertes, passerLaMain, appliquerCarnet, coutAtout, acheterAtout };
   if (typeof module !== 'undefined' && module.exports) module.exports = Moteur;
   else racine.Moteur = Moteur;

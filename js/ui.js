@@ -151,7 +151,7 @@
       });
       const bloc = el('section', { className: 'bloc', }, el('h2', { className: 'titre' }, 'Les commerces'), el('p', { className: 'intro doux' }, 'Lents mais sûrs : ils blanchissent en continu, même en ton absence.'));
       M.FACADES.filter((f) => f.rang <= S.rang).reverse().forEach((f) => {
-        const ac = bouton('Acheter', agir(() => M.acheterFacade(S, f.id, qte))), l = ligne('0', f.nom, ac.b); l.e.dataset.aide = f.id;
+        const ac = bouton('Acheter', agir(() => M.acheterFacade(S, f.id, qte))), l = ligne('0', M.nomFacade(S, f), ac.b); l.e.dataset.aide = f.id;
         majs.push(() => { const n = S.facades[f.id] || 0, lot = M.lotFacade(S, f.id, qte), pal = M.prochainPalier(n);
           mettre(l.num, nb(n)); l.e.classList.toggle('zero', !n); mettre(l.p, f.texte + (n && pal ? ` Double au niveau ${pal}.` : ''));
           ac.maj(arg(lot.cout), S.sale >= lot.cout, 'Acheter ' + lot.k); });

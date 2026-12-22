@@ -49,6 +49,14 @@ test('le blanchiment convertit moins la commission', () => {
   assert.ok(Math.abs(S.sale) < 1e-9);
 });
 
+test('commerces : kebab dès le début, barber shop au rang suivant, anciens prix inchangés', () => {
+  const S = M.nouveau(); S.sale = 1e6;
+  assert.ok(M.acheterFacade(S, 'kebab', 1)); assert.ok(M.capacite(S) > 0);
+  assert.equal(M.acheterFacade(S, 'barber', 1), false); S.rang = 1; assert.ok(M.acheterFacade(S, 'barber', 1));
+  M.FACADES.forEach((f) => { if (f.noms) assert.equal(f.noms.length, M.D.VILLES.length); });
+  M.FACADES.filter((f) => !['kebab', 'barber'].includes(f.id)).forEach((f, i) => { assert.equal(f.rang, i); assert.equal(f.cout, 5 * M.AFFAIRES[i * 3].cout); });
+});
+
 test('la promotion attend que toutes les décisions soient prises', () => {
   const S = riche(0);
   assert.ok(M.monter(S)); assert.equal(M.decisionsEnAttente(S).length, 3);
