@@ -65,7 +65,7 @@
   const clansDepart = () => Object.fromEntries(CLANS.map((c) => [c.id, { rel: c.rel, treve: 0, allie: 0, pret: 0 }]));
   const estClan = (id) => CLANS.some((c) => c.id === id);
 
-  function creer({ revenuBase, payer, prix, chauffer, instruire, noter, arsenal, gestion, ouvert }) {
+  function creer({ payer, prix, ref, ECO, chauffer, instruire, noter, arsenal, gestion, ouvert }) {
     const clan = (id) => CLANS.find((c) => c.id === id);
     const miennes = (S) => S.zones.filter((z) => z.o === 'moi').length;
     const allie = (S) => CLANS.find((c) => S.clans[c.id].allie && S.zones.some((z) => z.o === c.id));
@@ -81,7 +81,7 @@
     // Chaque zone rapporte 6 %, un allié 10 %, et les hommes se paient sur les revenus.
     const multiplicateur = (S) => (1 + 0.06 * (miennes(S) - 1) + (allie(S) ? 0.1 : 0)) * (1 - solde(S));
 
-    const coutHommes = (S, n) => n * (2 * revenuBase(S) * (1 + effectif(S) / 80) + 8 * prix(S));
+    const coutHommes = (S, n) => n * ECO.HOMME_DE_MAIN[S.rang] * prix(S) * (1 + effectif(S) / 100);
     function engager(S, n) { if (S.justice || !(n > 0) || !payer(S, 'sale', coutHommes(S, n))) return false; S.troupes += n; return true; }
 
     const renfortAllie = (S, i) => { const a = allie(S); return a && voisin(S, i, a.id) ? 0.25 * S.zones.reduce((s, z) => s + (z.o === a.id ? z.f : 0), 0) : 0; };
@@ -118,7 +118,7 @@
       const k = n > 0 ? Math.min(n, S.troupes) : -Math.min(-n, z.f - 1);
       if (!k) return false; z.f += k; S.troupes -= k; return true;
     }
-    const coutZone = (S) => 60 * revenuBase(S) * (1 + 0.25 * miennes(S)) + 200 * prix(S);
+    const coutZone = (S) => ECO.ZONE * prix(S) * 1.7 ** (miennes(S) - 1);
     function racheter(S, i) {
       if (S.justice || !S.zones[i] || S.zones[i].o || !aPortee(S, i) || !payer(S, 'sale', coutZone(S))) return null;
       S.zones[i] = { o: 'moi', f: Math.max(1, Math.floor(S.zones[i].f / 2)) };
@@ -126,8 +126,8 @@
     }
 
     // ---- Diplomatie
-    const COUTS = { cadeau: 45, treve: 90, alliance: 240, absorber: 900, rompre: 0 };
-    const coutDiplo = (S, geste) => COUTS[geste] * revenuBase(S) + (COUTS[geste] ? 40 * prix(S) : 0);
+    const COUTS = { cadeau: 10, treve: 25, alliance: 80, absorber: 300, rompre: 0 }; // en secondes de recettes normales
+    const coutDiplo = (S, geste) => COUTS[geste] * ref(S);
     function refusDiplo(S, id, geste) {
       const c = S.clans[id], a = allie(S);
       if (!zonesDe(S, id)) return 'Ce clan n\'existe plus.';

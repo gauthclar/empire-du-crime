@@ -35,11 +35,12 @@ test('un achat impossible ne change rien', () => {
 });
 
 test('acheter au maximum ne dépense jamais plus que la caisse', () => {
-  for (const argent of [10, 137, 5e4, 1.23e9]) {
+  for (const argent of [100, 1370, 5e4]) {
     const S = M.nouveau(); S.sale = argent;
     assert.ok(M.acheterAffaire(S, 'rue0', 'max')); assert.ok(S.sale >= 0);
     assert.ok(M.lotAffaire(S, 'rue0', 1).cout > S.sale);
   }
+  const S = M.nouveau(); S.sale = 1e9; M.acheterAffaire(S, 'rue0', 'max'); assert.equal(S.affaires.rue0, 100); assert.equal(M.acheterAffaire(S, 'rue0', 1), false, 'complet');
 });
 
 test('le blanchiment convertit moins la commission', () => {
@@ -49,11 +50,11 @@ test('le blanchiment convertit moins la commission', () => {
   assert.ok(Math.abs(S.sale) < 1e-9);
 });
 
-test('commerces : kebab dès le début, barber shop au rang suivant, anciens prix inchangés', () => {
+test('commerces : kebab dès le début, barber shop au rang suivant, un nouveau par grade', () => {
   const S = M.nouveau(); S.sale = 1e6;
   assert.ok(M.patronAttend(S, 'kebab')); assert.ok(!M.patronAttend(S, 'barber')); S.rang = 1; assert.ok(M.patronAttend(S, 'barber'));
   M.FACADES.forEach((f) => { if (f.noms) assert.equal(f.noms.length, M.D.VILLES.length); });
-  M.FACADES.filter((f) => !['kebab', 'barber'].includes(f.id)).forEach((f, i) => { assert.equal(f.rang, i); assert.equal(f.cout, 5 * M.AFFAIRES[i * 3].cout); });
+  M.FACADES.filter((f) => !['kebab', 'barber'].includes(f.id)).forEach((f, i) => { assert.equal(f.rang, i); });
 });
 
 test('les prévisions des bulles disent vrai et ne modifient rien', () => {
@@ -109,7 +110,7 @@ test('la promotion attend que toutes les décisions soient prises', () => {
 test('une décision agit durablement et ne se prend qu\'une fois', () => {
   const S = riche(1); const avant = M.revenuAffaire(S, M.AFFAIRES[0]);
   M.decider(S, '1-0', 2, oui);
-  assert.ok(Math.abs(M.revenuAffaire(S, M.AFFAIRES[0]) / avant - 2) < 1e-9);
+  assert.ok(Math.abs(M.revenuAffaire(S, M.AFFAIRES[0]) / avant - 1.25) < 1e-9);
   assert.equal(M.decider(S, '1-0', 0, oui), null);
 });
 
@@ -132,7 +133,7 @@ test('la prison remet presque tout à zéro mais garde contacts et fidèles', ()
   assert.deepEqual(N.contacts, { agent: 3, greffier: 1 });
   assert.deepEqual(Object.keys(N.hommes), ['momo']); assert.equal(M.Z.miennes(N), 2, 'momo a gardé une zone');
   assert.equal(N.peines, 1); assert.equal(N.dossier, 0); assert.equal(N.justice, null);
-  assert.equal(M.retour(N), 3); assert.equal(N.generation, 1);
+  assert.equal(M.retour(N), 2); assert.equal(N.generation, 1);
 });
 
 test('plaider coupable garde plus de contacts, être relaxé garde l\'empire', () => {
@@ -212,7 +213,7 @@ test('les évènements de drogue dure ne tombent que si on en vend', () => {
 
 test('scooter doré : gros gain si le vol réussit, dossier alourdi sinon, texte adapté à chaque ville', () => {
   const voler = (rng, ville) => { const S = riche(1); S.sale = 0; if (ville) S.ville = ville; S.evenement = { id: 'scooter', homme: null }; return [S, M.revenuBase(S), M.choisir(S, 0, rng)]; };
-  const [a, rev] = voler(oui); assert.ok(a.sale >= 480 * rev); assert.equal(a.dossier, 0);
+  const [a, rev] = voler(oui); assert.ok(a.sale >= 240 * rev); assert.equal(a.dossier, 0);
   const [b] = voler(non); assert.equal(b.sale, 0); assert.ok(b.dossier > 0);
   M.D.VILLES.forEach((v) => { const t = voler(oui, v.id)[2].texte; assert.ok(t.includes(v.dore) && !t.includes('{'), t); });
 });

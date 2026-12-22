@@ -13,7 +13,7 @@
   const NIVEAU_MAX = 3;
   const LIEUX = { laverie: 0, kebab: 1, barber: 4, snack: 5, lavage: 8, salon: 2, restaurant: 7, galerie: 6, club: 9, fondation: 11 };
 
-  function creer({ revenuBase, payer, prix, noter, instruire, fidelite, gagner, territoire: Z, G, ouvert, coutRang }) {
+  function creer({ revenuBase, payer, ref, noter, instruire, fidelite, gagner, territoire: Z, G, ouvert }) {
     const a = (id) => AMENAGEMENTS.find((x) => x.id === id), tenue = (S, i) => !!S.zones[i] && S.zones[i].o === 'moi';
     const type = (i) => G.DEPART[i][0], nomZone = (S, i) => G.carte(S.ville)[i].nom;
     const poste = (S, h) => S.hommes[h] && tenue(S, S.chefs[h]) ? S.chefs[h] : -1;
@@ -25,7 +25,7 @@
     const bonusLieu = (i, id) => a(id).aime.includes(type(i)) ? 1.5 : 1;
     const effetZone = (S, i, id, n) => a(id).effet * n * bonusLieu(i, id) * (chef(S, i) ? 1.5 : 1);
     const total = (S, id) => Object.entries(S.amenages).reduce((s, [i, x]) => s + (x.t === id && tenue(S, i) ? effetZone(S, +i, id, x.n) : 0), 0);
-    const coutAmenager = (S, n) => Math.min(50 * revenuBase(S) * 0.4 + 60 * prix(S), 0.12 * coutRang(S)) * 2 ** n; // au plus 12 % du prochain grade
+    const coutAmenager = (S, n) => 40 * ref(S) * 1.8 ** n;
     // Même type : un niveau de plus. Autre type : on rase et on repart au niveau 1.
     function amenager(S, i, id) {
       const x = S.amenages[i], n = x && x.t === id ? x.n : 0;
@@ -44,11 +44,11 @@
     const clan = (id) => Z.clan(id), petit = (n) => n.replace(/^L/, 'l'), niveaux = (S) => Object.values(S.amenages).reduce((s, x) => s + x.n, 0);
     const deLa = (id) => ({ casta: 'aux frères Casta', anciens: 'aux Anciens', dockers: 'au clan des Docks' })[id];
     const CONTRATS = {
-      prendre: { duree: 420, gain: { sale: 300 }, cible: true, texte: (S, c) => `Prendre une zone ${deLa(c.cible)}`, ref: (S, c) => [Z.miennes(S), Z.zonesDe(S, c.cible)], fait: (S, c) => Z.miennes(S) > c.ref[0] && Z.zonesDe(S, c.cible) < c.ref[1] },
-      coup: { duree: 480, gain: { sale: 200 }, texte: () => 'Réussir un coup, n\'importe lequel', ref: (S) => [S.coupsReussis], fait: (S, c) => S.coupsReussis > c.ref[0] },
+      prendre: { duree: 420, gain: { sale: 80 }, cible: true, texte: (S, c) => `Prendre une zone ${deLa(c.cible)}`, ref: (S, c) => [Z.miennes(S), Z.zonesDe(S, c.cible)], fait: (S, c) => Z.miennes(S) > c.ref[0] && Z.zonesDe(S, c.cible) < c.ref[1] },
+      coup: { duree: 480, gain: { sale: 50 }, texte: () => 'Réussir un coup, n\'importe lequel', ref: (S) => [S.coupsReussis], fait: (S, c) => S.coupsReussis > c.ref[0] },
       chantier: { duree: 300, gain: { hommes: 6 }, texte: () => 'Aménager une zone, ou en améliorer une', ref: (S) => [niveaux(S)], fait: (S, c) => niveaux(S) > c.ref[0] },
       discret: { duree: 180, gain: { dossier: 12 }, tenir: true, texte: () => 'Garder la chaleur sous 50', possible: (S) => S.chaleur < 45, ref: () => [], casse: (S) => S.chaleur >= 50 },
-      tenir: { duree: 300, gain: { propre: 150 }, tenir: true, texte: () => 'Ne perdre aucune zone', possible: (S) => Z.miennes(S) > 1, ref: (S) => [Z.miennes(S)], casse: (S, c) => Z.miennes(S) < c.ref[0] },
+      tenir: { duree: 300, gain: { propre: 80 }, tenir: true, texte: () => 'Ne perdre aucune zone', possible: (S) => Z.miennes(S) > 1, ref: (S) => [Z.miennes(S)], casse: (S, c) => Z.miennes(S) < c.ref[0] },
     };
     function offrir(S, rng) {
       const vivants = G.CLANS.map((c) => c.id).filter((id) => Z.zonesDe(S, id)), l = [], ids = Object.keys(CONTRATS).filter((id) => !CONTRATS[id].possible || CONTRATS[id].possible(S));

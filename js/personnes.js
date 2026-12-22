@@ -13,9 +13,9 @@
   ];
   // prix : en nombre d'agrandissements du commerce au prix du moment ; bourse : ce qui paie.
   const MOYENS = [
-    { id: 'cadeau', nom: 'Offrir un cadeau', prix: 0.5, bourse: 'sale', texte: 'Sans risque. Touche surtout les sentimentaux.' },
-    { id: 'offre', nom: 'Faire une offre', prix: 2, bourse: 'sale', texte: 'Sans risque, mais cher. Parle surtout à ceux qui comptent leurs sous.' },
-    { id: 'corrompre', nom: 'Corrompre la mairie', prix: 0.8, bourse: 'propre', texte: 'Un contrôle d\'hygiène, puis deux, puis dix. Use les plus têtus. Laisse une petite trace au dossier.' },
+    { id: 'cadeau', nom: 'Offrir un cadeau', prix: 0.8, bourse: 'sale', texte: 'Sans risque. Touche surtout les sentimentaux.' },
+    { id: 'offre', nom: 'Faire une offre', prix: 5, bourse: 'sale', texte: 'Sans risque, mais cher. Parle surtout à ceux qui comptent leurs sous.' },
+    { id: 'corrompre', nom: 'Corrompre la mairie', prix: 4, bourse: 'propre', texte: 'Un contrôle d\'hygiène, puis deux, puis dix. Use les plus têtus. Laisse une petite trace au dossier.' },
     { id: 'menacer', nom: 'Menacer', prix: 0, bourse: 'sale', texte: 'Gratuit. Très efficace sur les peureux. Mais certains appellent la police.' },
   ];
   const REPONSES = {

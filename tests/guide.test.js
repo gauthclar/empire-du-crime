@@ -17,7 +17,7 @@ test('le premier grade : tout apparaît un élément à la fois, expliqué au bo
   assert.equal(id(S), 'lecon-propre'); assert.ok(G.ongletVisible(S, 'facades')); assert.ok(!G.visible(S, 'propre')); G.passer(S, 'lecon-propre');
   assert.equal(id(S), 'laverie'); S.facades.laverie = 1; assert.ok(G.visible(S, 'propre')); assert.ok(!G.ongletVisible(S, 'produits'));
   assert.equal(id(S), 'amelio'); S.amelio.rue0 = 1;
-  assert.equal(id(S), 'produit'); assert.ok(G.ongletVisible(S, 'produits')); assert.ok(!G.visible(S, 'grade')); S.propre = 100; assert.ok(M.debloquerProduit(S, 'shit'));
+  assert.equal(id(S), 'produit'); assert.ok(G.ongletVisible(S, 'produits')); assert.ok(!G.visible(S, 'grade')); S.propre = 1500; assert.ok(M.debloquerProduit(S, 'shit'));
   assert.equal(id(S), 'grade'); assert.ok(G.visible(S, 'grade')); assert.ok(!G.visible(S, 'dossier'));
 });
 
@@ -52,6 +52,6 @@ test('passer, couper, et se souvenir après la sauvegarde ou la prison', () => {
 });
 
 test('un conseil vise toujours un onglet déjà ouvert', () => {
-  const S = M.nouveau(); S.gagne = 10; S.affaires.rue0 = 10; S.facades.laverie = 1; S.amelio.rue0 = 1;
+  const S = M.nouveau(); S.gagne = 100; S.affaires.rue0 = 10; S.facades.laverie = 1; S.amelio.rue0 = 1;
   for (let r = 0; r <= 5; r++) { S.rang = S.rangMax = r; for (let k = 0; k < 20; k++) { const c = G.conseil(S); if (!c) break; if (c.onglet) assert.ok(G.ongletVisible(S, c.onglet), r + ' ' + c.id); G.passer(S, c.id); } }
 });

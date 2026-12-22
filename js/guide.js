@@ -9,20 +9,20 @@
   const appris = (n) => (S) => S.rangMax >= n; // une leçon ne revient pas à qui est déjà plus loin
   // lire : une explication, à refermer avec « Compris ». systeme : attend que le grade l'ouvre.
   const ETAPES = [
-    { id: 'deal', cible: 'deal', texte: 'Tu commences avec un sachet d\'herbe et un coin de rue. Clique sur « Dealer » pour vendre.', fait: (S) => S.sale >= 10 || !rien(S.affaires) },
+    { id: 'deal', cible: 'deal', texte: 'Tu commences avec un sachet d\'herbe et un coin de rue. Clique sur « Dealer » pour vendre.', fait: (S) => S.sale >= 100 || !rien(S.affaires) },
     { id: 'guetteur', onglet: 'affaires', cible: 'rue0', texte: 'Tu ne peux pas être partout. Achète ta première affaire : elle vend à ta place, tout le temps. C\'est elle qui te fera grandir, pas tes clics.', fait: (S) => M.niv(S, 'rue0') >= 1 },
     { id: 'bulles', onglet: 'affaires', cible: 'rue0', texte: 'Un doute sur un bouton, une jauge ou un onglet ? Passe la souris dessus, ou fais un appui long sur téléphone : une bulle t\'explique.', fait: () => false },
     { id: 'lecon-chaleur', lire: true, cible: 'j-chaleur', texte: 'Nouvelle jauge : la chaleur. C\'est l\'attention de la police. Plus tes affaires grossissent, plus elle monte. À 100, c\'est la descente : tu perds de l\'argent et des affaires ferment deux minutes.', quand: (S) => M.niv(S, 'rue0') >= 5, fait: appris(1) },
-    { id: 'palier', onglet: 'affaires', cible: 'rue0', texte: 'Monte ta première affaire au niveau 10 : à chaque palier, son revenu double.', fait: (S) => M.niv(S, 'rue0') >= 10 || S.rang > 0 },
+    { id: 'palier', onglet: 'affaires', cible: 'rue0', texte: 'Monte ta première affaire au niveau 10 : chaque palier ajoute 25 % à son revenu.', fait: (S) => M.niv(S, 'rue0') >= 10 || S.rang > 0 },
     { id: 'lecon-propre', lire: true, onglet: 'facades', cible: 'laverie', texte: 'Ton argent est sale : dépense-le au grand jour et on te demandera d\'où il vient. Un commerce le fait passer pour sa recette. Il garde une commission et te rend de l\'argent propre, le seul qui paie les grades, les améliorations et les gens importants.', fait: appris(1) },
     { id: 'laverie', onglet: 'facades', cible: 'laverie', texte: 'Trouve de quoi blanchir. Le patron de la laverie ne veut pas vendre : lis son caractère, puis choisis comment le convaincre.', fait: (S) => !rien(S.facades) },
-    { id: 'amelio', onglet: 'affaires', cible: 'rue0', texte: 'Voilà ton premier argent propre. Dépense-le dans « Améliorer » : l\'affaire rapporte le double, pour de bon.', fait: (S) => !rien(S.amelio) },
+    { id: 'amelio', onglet: 'affaires', cible: 'rue0', texte: 'Voilà ton premier argent propre. Dépense-le dans « Améliorer » : l\'affaire rapporte 25 % de plus, pour de bon.', fait: (S) => !rien(S.amelio) },
     { id: 'produit', onglet: 'produits', cible: 'produits', texte: 'L\'herbe ne suffira pas. Trouve un fournisseur pour une deuxième marchandise, puis choisis laquelle vendre : elle rapporte plus, mais se remarque plus.', fait: (S) => !rien(S.produits) },
     { id: 'grade', onglet: 'affaires', cible: 'promo', texte: 'Tu maîtrises la rue. Monter en grade ouvre un nouveau type d\'affaires et une ou deux nouveautés, pas plus. Cette carte dit quoi faire avant ; le grade se paie ensuite en argent propre.', fait: (S) => S.rang >= 1 },
     { id: 'decisions', systeme: 'decisions', onglet: 'decisions', cible: 'decisions', texte: 'Chaque grade t\'impose des décisions définitives. Les choix risqués rapportent plus, mais un échec remplit ton dossier.', fait: (S) => S.rang >= 1 && !M.decisionsEnAttente(S).length },
     { id: 'lecon-dossier', systeme: 'decisions', lire: true, cible: 'j-dossier', texte: 'Nouvelle jauge : le dossier. C\'est ce que la justice peut prouver. Les descentes et les choix risqués qui tournent mal le remplissent, et il redescend très lentement. À 100, c\'est le procès, et peut-être la prison.', fait: appris(2) },
     { id: 'carte', systeme: 'carte', onglet: 'carte', cible: 'carte', texte: 'Voici la ville, ton vrai but. Chaque zone tenue amène des clients et 6 % de revenus. Touche une zone libre voisine de la tienne, puis achète-la ou attaque-la.', fait: (S) => M.Z.miennes(S) >= 2 },
-    { id: 'homme', systeme: 'equipe', onglet: 'equipe', cible: 'hommes', texte: 'Tu ne peux plus tout diriger seul. Recrute un lieutenant, ton capo : il double les revenus de son milieu. Sa loyauté s\'use, une prime la remonte. Fidèle, il t\'attendra même si tu vas en prison ; négligé, il te vendra.', fait: (S) => !rien(S.hommes) },
+    { id: 'homme', systeme: 'equipe', onglet: 'equipe', cible: 'hommes', texte: 'Tu ne peux plus tout diriger seul. Recrute un lieutenant, ton capo : il fait rapporter davantage tout son milieu. Sa loyauté s\'use, une prime la remonte. Fidèle, il t\'attendra même si tu vas en prison ; négligé, il te vendra.', fait: (S) => !rien(S.hommes) },
     { id: 'coup', systeme: 'equipe', onglet: 'equipe', cible: 'coups', texte: 'Lance un coup : un gros gain d\'un seul tenant après un peu d\'attente. Raté, il attire la police. Un bon lieutenant améliore les chances.', fait: (S) => S.coups.length > 0 || S.coupsReussis > 0 },
     { id: 'placement', systeme: 'placements', onglet: 'facades', cible: 'placements', texte: 'Autre façon de blanchir : miser sur un artiste ou un club. L\'argent ressort propre, multiplié si ça marche, presque perdu si ça rate.', fait: (S) => S.placements.length > 0 || S.cartons > 0 },
     { id: 'lecon-clans', systeme: 'clans', lire: true, onglet: 'carte', cible: 'clans', texte: 'Les autres clans te prennent au sérieux. Ils peuvent maintenant attaquer tes zones, et toi les leurs. Des cadeaux améliorent vos relations, une trêve les arrête, un allié compte ses zones avec les tiennes.', fait: appris(4) },
@@ -58,7 +58,7 @@
   function visible(S, id) {
     if (Math.max(S.rang, S.rangMax) >= 1 || S.peines > 0 || S.generation > 1) return true;
     const n = M.niv(S, 'rue0'), boutique = !rien(S.facades);
-    if (id === 'affaires') return S.gagne >= 10 || !rien(S.affaires);
+    if (id === 'affaires') return S.gagne >= 100 || !rien(S.affaires);
     if (id === 'debit') return !rien(S.affaires);
     if (id === 'chaleur') return n >= 5 || S.chaleur >= 20;
     if (id === 'quantites') return n >= 10;
@@ -91,9 +91,9 @@
     ['Grades', 'Chaque grade ouvre un milieu et une ou deux nouveautés. Il faut avoir pris en main les précédentes pour monter. Le but est de finir parrain.'],
     ['Chaleur', 'Elle monte avec tes affaires, surtout en style agressif. À 100, descente de police.'],
     ['Dossier', 'Les descentes, les échecs et les mauvais choix le remplissent. À 100, procès, et souvent la prison.'],
-    ['Prison', 'Tu perds presque tout, mais tu gardes des contacts et tes lieutenants fidèles, et tu remontes trois fois plus vite.'],
-    ['Grands nombres', 'k : mille. M : million. Md : milliard. Bn : mille milliards. Bd, Tn, Td, Qa, Qd : mille fois plus à chaque fois.'],
-    ['En ton absence', 'Tes affaires tournent encore, au ralenti, pendant 8 heures. Aucune descente quand tu n\'es pas là.'],
+    ['Prison', 'Tu perds presque tout, mais tu gardes des contacts et tes lieutenants fidèles, et tu remontes deux fois plus vite.'],
+    ['Le temps', 'Un jour de jeu dure 10 secondes. Les revenus sont donnés par jour, dans la monnaie de la ville.'],
+    ['En ton absence', 'Tes affaires tournent encore, au ralenti, pendant 4 heures. Aucune descente quand tu n\'es pas là.'],
   ];
   const G = { ETAPES, ALERTES, RESUME, conseil, passer, ongletVisible, visible };
   if (typeof module !== 'undefined' && module.exports) module.exports = G;

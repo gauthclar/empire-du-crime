@@ -45,7 +45,7 @@ function jouer(S) {
   for (let i = 0; i < 40; i++) {
     let best = null, bv = 0;
     for (const a of M.AFFAIRES) {
-      if (a.rang > S.rang) break;
+      if (a.rang > S.rang) break; if (M.niv(S, a.id) >= M.EQ.niveauMax) continue;
       const n = M.niv(S, a.id), avant = M.revenuAffaire(S, a);
       for (const q of [1, 'palier']) {
         const l = M.lotAffaire(S, a.id, q); S.affaires[a.id] = n + l.k;
@@ -68,7 +68,7 @@ for (let g = 1; g <= GEN; g++) {
     if (S.t < debut + 600) for (let i = 0; i < 6; i++) M.dealer(S);
     M.tick(S, 2, rng); jouer(S);
     if (S.justice) { const l = M.plaider(S, 'avocat', rng).libre; console.log(`  proces a ${(S.t / 60).toFixed(0)} min : ${l ? 'relaxe' : 'prison'}`); if (!l) { const t = S.t; S = M.purger(S, 'allies', rng); S.t = debut = t; S.prochainEvt = t + 90; S.prochainJackpot = t + 60; r = S.rang; } }
-    if (S.rang !== r) { r = S.rang; console.log(`  rang ${r} a ${(S.t / 60).toFixed(1)} min, zones ${M.Z.miennes(S)}, contrats ${S.contratsFaits}, armee ${Math.round(M.Z.effectif(S))}, guerres ${guerres}, revenu ${M.revenu(S).toExponential(1)}, rafles ${S.rafles}, chaleur ${S.chaleur.toFixed(0)}, heritage ${M.pointsHeritage(S)}`); }
+    if (S.rang !== r) { r = S.rang; console.log(`  rang ${r} a ${(S.t / 60).toFixed(1)} min, zones ${M.Z.miennes(S)}, contrats ${S.contratsFaits}, armee ${Math.round(M.Z.effectif(S))}, guerres ${guerres}, par jour ${Math.round(M.revenu(S) * 10).toLocaleString('fr')}, caisse ${Math.round(S.sale).toLocaleString('fr')}, ${(1).toExponential(1)}, rafles ${S.rafles}, chaleur ${S.chaleur.toFixed(0)}, heritage ${M.pointsHeritage(S)}`); }
   }
   const N = M.passerLaMain(S, ORDRE[g] || 'marseille'); if (!N) { console.log('  bloque au rang', S.rang); break; }
   S = N; debut = 0; for (const a of ['nom', 'poigne', 'comptable', 'silence']) M.acheterAtout(S, a);

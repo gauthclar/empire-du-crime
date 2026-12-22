@@ -25,7 +25,12 @@
     const y = x / 1000 ** e;
     return y.toLocaleString('fr-FR', { maximumFractionDigits: y < 10 ? 2 : y < 100 ? 1 : 0 }) + SUF[e];
   }
-  const arg = (x) => nb(x) + ' ' + M.V[S.ville].devise;
+  // Montants en toutes lettres jusqu'au million, dans la monnaie de la ville.
+  function arg(x) {
+    const v = x * M.ECO.TAUX[S.ville], f = (y, d) => y.toLocaleString('fr-FR', { maximumFractionDigits: d });
+    return (Math.abs(v) < 999999.5 ? f(v, Math.abs(v) < 10 ? 2 : 0) : Math.abs(v) < 999.5e6 ? f(v / 1e6, v < 1e7 ? 2 : 1) + ' M' : f(v / 1e9, 2) + ' Md') + ' ' + M.V[S.ville].devise;
+  }
+  const parJour = (x) => arg(x * M.ECO.JOUR) + ' par jour';
   function duree(s) {
     s = Math.max(0, Math.ceil(s));
     if (s < 60) return s + ' s';
@@ -111,11 +116,11 @@
   const VUES = {
     affaires: { nom: 'Affaires', cle: () => S.rang + S.ville + Object.keys(S.facades).length + ['affaires', 'quantites', 'grade'].map((x) => +G.visible(S, x)) + M.epreuves(S).length + rueVisible(), faire() {
       if (!G.visible(S, 'affaires')) return { e: el('div', { className: 'debut' }, el('h2', { className: 'titre' }, 'Un sachet d\'herbe, un coin de rue'), el('p', {}, 'Personne ne connaît ton nom. Vends d\'abord de quoi payer quelqu\'un.')), maj() {} };
-      const majs = [], quantites = segment([[1, '×1', 'Achète un niveau à la fois.'], [10, '×10', 'Achète dix niveaux à la fois.'], ['palier', 'Prochain palier', 'Achète juste ce qu\'il faut pour atteindre le prochain doublement.'], ['max', 'Max', 'Achète autant de niveaux que ta caisse le permet.']], () => qte, (v) => { qte = v; }, 'Quantité à acheter');
+      const majs = [], quantites = segment([[1, '×1', 'Achète un niveau à la fois.'], [10, '×10', 'Achète dix niveaux à la fois.'], ['palier', 'Prochain palier', 'Achète juste ce qu\'il faut pour atteindre le prochain bonus.'], ['max', 'Max', 'Achète autant de niveaux que ta caisse le permet.']], () => qte, (v) => { qte = v; }, 'Quantité à acheter');
       majs.push(quantites.maj);
       const racine = el('div');
       if (G.visible(S, 'grade')) racine.append(promotion(majs));
-      if (G.visible(S, 'quantites')) racine.append(el('div', { className: 'tete' }, el('p', {}, 'Chaque palier (10, 25, 50, 100…) double le revenu d\'une affaire.'), quantites.e));
+      if (G.visible(S, 'quantites')) racine.append(el('div', { className: 'tete' }, el('p', {}, 'Chaque palier (10, 25, 50, 100) ajoute 25 % au revenu d\'une affaire.'), quantites.e));
       for (let r = S.rang; r >= 0; r--) {
         const m = D.MILIEUX[r]; if (!m) continue;
         const info = el('p'), modes = segment(M.MODES.map((x, i) => [i, x.nom, `${['Fais-toi oublier.', 'Le rythme habituel.', 'Tout pour l\'argent.'][i]} Ce milieu : revenus ×${x.rev.toLocaleString('fr-FR')}, chaleur ×${x.expo.toLocaleString('fr-FR')}.`]), () => S.modes[m.id] ?? 1, (v) => { S.modes[m.id] = v; }, 'Style : ' + m.nom);
@@ -126,18 +131,18 @@
           info.className = M.ferme(S, m.id) ? 'mauvais' : '';
         });
         M.AFFAIRES.filter((a) => a.milieu === m.id && (r || a.x < rueVisible())).forEach((a) => {
-          const am = bouton('Améliorer ×2', agir(() => M.ameliorer(S, a.id)), true), ac = bouton('Acheter', agir(() => M.acheterAffaire(S, a.id, qte)));
+          const am = bouton('Améliorer +25 %', agir(() => M.ameliorer(S, a.id)), true), ac = bouton('Acheter', agir(() => M.acheterAffaire(S, a.id, qte)));
           const l = ligne('0', M.nomAffaire(S, a), am.b, ac.b); l.e.dataset.aide = a.id;
           B.sur(ac.b, () => { const lot = M.lotAffaire(S, a.id, qte), g = M.gainAffaire(S, a.id, lot.k);
-            return `Ajoute ${lot.k} niveau${lot.k > 1 ? 'x' : ''} : +${arg(g)} par seconde. Remboursé en ${duree(lot.cout / g)}.${manque(lot.cout, 'sale')}`; });
-          B.sur(am.b, () => `Double pour de bon le revenu de cette affaire : +${arg(M.gainAmelio(S, a.id))} par seconde. ${M.AMELIO_MAX - (S.amelio[a.id] || 0)} améliorations restantes, de plus en plus chères.${manque(M.coutAmelio(S, a.id), 'propre')}`);
+            return `Ajoute ${lot.k} niveau${lot.k > 1 ? 'x' : ''} : +${parJour(g)}. Remboursé en ${duree(lot.cout / g)}.${manque(lot.cout, 'sale')}`; });
+          B.sur(am.b, () => `Augmente pour de bon le revenu de cette affaire : +${parJour(M.gainAmelio(S, a.id))}. ${M.AMELIO_MAX - (S.amelio[a.id] || 0)} améliorations restantes, de plus en plus chères.${manque(M.coutAmelio(S, a.id), 'propre')}`);
           majs.push(() => {
             const n = M.niv(S, a.id), lot = M.lotAffaire(S, a.id, qte), pal = M.prochainPalier(n), k = S.amelio[a.id] || 0;
             mettre(l.num, nb(n)); l.e.classList.toggle('zero', !n);
-            mettre(l.p, n ? `${arg(M.revenuAffaire(S, a))} par seconde${pal ? `, double au niveau ${pal}` : ''}` : 'Pas encore ouvert');
+            mettre(l.p, n ? `${parJour(M.revenuAffaire(S, a))}${pal ? `, +25 % au niveau ${pal}` : ''}` : 'Pas encore ouvert');
             am.b.hidden = !n || !Object.keys(S.facades).length || k >= M.AMELIO_MAX;
             am.maj(arg(M.coutAmelio(S, a.id)) + ' propres', S.propre >= M.coutAmelio(S, a.id));
-            ac.maj(arg(lot.cout), S.sale >= lot.cout, 'Acheter ' + lot.k);
+            if (n >= M.EQ.niveauMax) ac.maj('au maximum', false, 'Complet'); else ac.maj(arg(lot.cout), S.sale >= lot.cout, 'Acheter ' + lot.k);
           });
           bloc.append(l.e);
         });
@@ -210,15 +215,15 @@
       const e = el('div', {}, el('h2', { className: 'titre' }, 'L\'argent sale ne paie pas tout'), etat, el('p', {}, lab), range);
       majs.push(() => {
         const cap = M.capacite(S), rev = M.revenu(S), d = M.debitBlanchi(S, rev);
-        mettre(etat, `Promotions, améliorations, lieutenants et pots-de-vin se paient en argent propre. Tes façades avalent ${arg(cap)} par seconde au plus et gardent ${pct(M.commission(S))} de commission.`);
-        mettre(lab, `Part des revenus envoyée au blanchiment : ${pct(S.part)}. Sortie : ${arg(d * (1 - M.commission(S)))} propres par seconde.${rev * S.part > cap ? ' Tes façades saturent.' : ''}`);
+        mettre(etat, `Promotions, améliorations, lieutenants et pots-de-vin se paient en argent propre. Tes façades avalent ${arg(cap * M.ECO.JOUR)} par jour au plus et gardent ${pct(M.commission(S))} de commission.`);
+        mettre(lab, `Part des revenus envoyée au blanchiment : ${pct(S.part)}. Sortie : ${arg(d * (1 - M.commission(S)) * M.ECO.JOUR)} propres par jour.${rev * S.part > cap ? ' Tes façades saturent.' : ''}`);
       });
       const bloc = el('section', { className: 'bloc', }, el('h2', { className: 'titre' }, 'Les commerces'), el('p', { className: 'intro doux' }, 'Ils blanchissent en continu, même en ton absence. Mais aucun patron ne vend de bon cœur : chacun a son caractère, à toi de trouver le bon argument. Pour grandir au-delà de 10, 25, 50 puis 100 niveaux, il faut reprendre un local de plus.'));
       M.FACADES.filter((f) => f.rang <= S.rang).reverse().forEach((f) => {
         if (M.patronAttend(S, f.id)) { bloc.append(negociation(f, majs)); return; }
-        const ac = bouton('Agrandir', agir(() => M.acheterFacade(S, f.id, qte))), l = ligne('0', M.nomFacade(S, f), ac.b); B.sur(ac.b, () => { const lot = M.lotFacade(S, f.id, qte); return `Tes façades pourront blanchir ${arg(M.gainFacade(S, f.id, lot.k))} de plus par seconde. Utile seulement si elles saturent.${manque(lot.cout, 'sale')}`; }); l.e.dataset.aide = f.id;
+        const ac = bouton('Agrandir', agir(() => M.acheterFacade(S, f.id, qte))), l = ligne('0', M.nomFacade(S, f), ac.b); B.sur(ac.b, () => { const lot = M.lotFacade(S, f.id, qte); return `Tes façades pourront blanchir ${arg(M.gainFacade(S, f.id, lot.k) * M.ECO.JOUR)} de plus par jour. Utile seulement si elles saturent.${manque(lot.cout, 'sale')}`; }); l.e.dataset.aide = f.id;
         majs.push(() => { const n = S.facades[f.id] || 0, lot = M.lotFacade(S, f.id, qte), lim = M.limiteFacade(S, f.id);
-          mettre(l.num, nb(n)); mettre(l.p, f.texte + (lim < Infinity ? ` Peut grandir jusqu'au niveau ${lim}, où sa capacité double.` : '') + (M.ouvert(S, 'carte') ? ` À ${M.gestion.nomLieu(S, f.id)}. ${effetLieu(f.id)}` : ''));
+          mettre(l.num, nb(n)); mettre(l.p, f.texte + (lim < Infinity ? ` Peut grandir jusqu'au niveau ${lim}, où sa capacité gagne 25 %.` : '') + (M.ouvert(S, 'carte') ? ` À ${M.gestion.nomLieu(S, f.id)}. ${effetLieu(f.id)}` : ''));
           ac.maj(arg(lot.cout), S.sale >= lot.cout, 'Agrandir de ' + lot.k); });
         bloc.append(l.e);
       });
@@ -254,9 +259,9 @@
         if (r > S.rang + 1 && !la) return;
         const b = la ? bouton('Verser une prime', agir(() => M.prime(S, x.id)), true) : bouton('Recruter', agir(() => M.recruter(S, x.id)));
         const l = ligne('', x.nom, b.b);
-        B.sur(b.b, () => S.hommes[x.id] ? 'Loyauté +10. Plus il est loyal, plus son milieu rapporte et plus ses coups réussissent. Elle baisse d\'environ 12 points par heure.' + (S.hommes[x.id].loyaute >= 100 ? '\nIl est déjà au maximum.' : manque(M.coutPrime(S), 'propre')) : `Double tout de suite les revenus du milieu « ${M.M[x.milieu].nom.toLowerCase()} », et améliore les chances de ses coups.` + (r > S.rang ? rang(r) : manque(M.coutHomme(S, x.id), 'propre')));
+        B.sur(b.b, () => S.hommes[x.id] ? 'Loyauté +10. Plus il est loyal, plus son milieu rapporte et plus ses coups réussissent. Elle baisse d\'environ 12 points par heure.' + (S.hommes[x.id].loyaute >= 100 ? '\nIl est déjà au maximum.' : manque(M.coutPrime(S), 'propre')) : `Ajoute tout de suite 25 % aux revenus du milieu « ${M.M[x.milieu].nom.toLowerCase()} », et améliore les chances de ses coups.` + (r > S.rang ? rang(r) : manque(M.coutHomme(S, x.id), 'propre')));
         majs.push(() => { const o = S.hommes[x.id];
-          if (o) { l.e.classList.remove('sans'); mettre(l.num, String(Math.round(o.loyaute))); l.num.className = 'n' + (o.loyaute < 25 ? ' mauvais' : ''); mettre(l.p, `${M.M[x.milieu].nom} ×${(1 + o.loyaute / 50).toFixed(1).replace('.', ',')}. ${x.texte}`); b.maj(arg(M.coutPrime(S)) + ' propres', S.propre >= M.coutPrime(S) && o.loyaute < 100); }
+          if (o) { l.e.classList.remove('sans'); mettre(l.num, String(Math.round(o.loyaute))); l.num.className = 'n' + (o.loyaute < 25 ? ' mauvais' : ''); mettre(l.p, `${M.M[x.milieu].nom} +${Math.round(o.loyaute / 2)} %. ${x.texte}`); b.maj(arg(M.coutPrime(S)) + ' propres', S.propre >= M.coutPrime(S) && o.loyaute < 100); }
           else { mettre(l.p, `${M.M[x.milieu].nom}. ${x.texte}`); b.maj(r > S.rang ? 'au rang ' + D.RANGS[r].nom.toLowerCase() : arg(M.coutHomme(S, x.id)) + ' propres', r <= S.rang && S.propre >= M.coutHomme(S, x.id)); } });
         h.append(l.e);
       });
@@ -321,7 +326,7 @@
         const ouverte = x.gen <= S.generation + 1, b = M.pointsHeritage(S) && ouverte ? sur('S\'y installer', 'Confirmer le départ', () => { const N = M.passerLaMain(S, x.id); if (N) { S = N; onglet = 'affaires'; nouvelle('Tout est à refaire, sauf le nom.', 'bon'); sauver(); rafraichir(); } }) : null;
         if (b) B.sur(b, () => `Termine cette génération. Tu perds affaires, argent, grade, contacts et lieutenants, et tu gagnes ${M.pointsHeritage(S)} points d'héritage. Un second clic est demandé.`);
         const l = ligne(S.conquises.includes(x.id) ? '★' : '', `${x.nom}, ${x.annee}`, b);
-        l.p.textContent = ouverte ? x.regle + (S.conquises.includes(x.id) ? ' Ville conquise.' : ' La conquérir : revenus ×1,5 pour toujours.') : `S'ouvre à la génération ${x.gen}.`;
+        l.p.textContent = ouverte ? x.regle + (S.conquises.includes(x.id) ? ' Ville conquise.' : ' La conquérir : revenus +15 % pour toujours.') : `S'ouvre à la génération ${x.gen}.`;
         v.append(l.e);
       });
       const a = el('section', { className: 'bloc' }, el('h2', { className: 'titre' }, 'Ce qui se transmet')), reste = el('p', { className: 'intro' });
@@ -477,7 +482,7 @@
     // les hommes
     const armee = el('p', { className: 'intro doux' }), recrue = el('div', { className: 'actions gauche' });
     [1, 5, 20].forEach((n) => { const b = bouton(`Engager ${n}`, agir(() => { Z.engager(S, n); sauver(); }), n > 1); B.sur(b.b, () => `${n} homme${n > 1 ? 's' : ''} de plus en réserve, prêts à attaquer ou à défendre. Au-delà des dix premiers, chaque homme coûte aussi 0,2 % de tes revenus.${manque(Z.coutHommes(S, n), 'sale')}`); recrue.append(b.b); majs.push(() => b.maj(arg(Z.coutHommes(S, n)), S.sale >= Z.coutHommes(S, n))); });
-    majs.push(() => mettre(armee, `${S.troupes} en réserve, ${Math.round(Z.effectif(S) - S.troupes)} en défense. Leur solde prend ${(Z.solde(S) * 100).toLocaleString('fr-FR', { maximumFractionDigits: 1 })} % de tes revenus.`));
+    majs.push(() => mettre(armee, `${S.troupes} en réserve, ${Math.round(Z.effectif(S) - S.troupes)} en défense. Leur solde te coûte ${parJour(M.revenuBase(S) * Z.solde(S) / (1 - Z.solde(S)))}.`));
     e.append(fiche, el('section', { className: 'bloc' }, el('h2', { className: 'titre' }, 'Tes hommes de main'), armee, recrue));
     // les clans
     const dip = el('section', { className: 'bloc', 'data-aide': 'clans' }, el('h2', { className: 'titre' }, 'Les autres clans'));
@@ -509,7 +514,7 @@
       const R = M.restes(S), noms = R.fideles.map((h) => M.H[h].nom), k = Object.keys(R.contacts).length;
       return el('div', { className: 'verdict' }, el('h2', { className: 'titre' }, 'Neuf mètres carrés'), el('p', { className: 'intro' }, 'Tes affaires, tes façades, tes zones, ton argent et ton grade sont perdus. ' +
         (noms.length ? `Dehors, ${noms.join(', ')} ${noms.length > 1 ? 't\'attendent, et chacun t\'a gardé une zone' : 't\'attend, et t\'a gardé une zone'}. ` : 'Dehors, personne ne t\'attend. ') +
-        (k ? `${k} de tes contacts ${k > 1 ? 'décrochent' : 'décroche'} encore. ` : '') + (R.heritage ? `Ta famille gagne ${R.heritage} points d'héritage. ` : '') + 'Et la ville se souvient de toi : revenus ×3 jusqu\'à retrouver ton ancien grade.'),
+        (k ? `${k} de tes contacts ${k > 1 ? 'décrochent' : 'décroche'} encore. ` : '') + (R.heritage ? `Ta famille gagne ${R.heritage} points d'héritage. ` : '') + 'Et la ville se souvient de toi : revenus ×2 jusqu\'à retrouver ton ancien grade.'),
         el('h2', { style: 'margin-bottom:.7rem' }, 'Comment passes-tu ta peine ?'), el('div', { className: 'choix' }, ...X.CELLULE.map((c) => el('button', { type: 'button', clic: agir(() => { const N = M.purger(S, c.id, rng); if (N) { S = N; onglet = 'affaires'; nouvelle(S.journal[0].texte, S.journal[0].ton); sauver(); } }) }, el('b', {}, c.nom), el('span', {}, (c.p ? chances(c.p) + '. ' : '') + c.texte)))));
     },
   };
@@ -541,8 +546,8 @@
     });
     B.sur($('deal'), () => `Chaque clic rapporte ${arg(M.gainDeal(S))} d'argent sale. Ce montant grandit avec tes revenus et ce que tu vends dans ton premier quartier. Cliquer sur la ville marche aussi.`);
     B.sur($('sale'), () => 'Argent sale : ce que tes affaires et tes deals rapportent. Il achète des affaires et des commerces.');
-    B.sur($('debit'), () => { const rev = M.revenu(S); return `Ce qui entre vraiment dans ta caisse sale : ${arg(rev)} de revenus, moins ${arg(M.debitBlanchi(S, rev))} envoyés au blanchiment.`; });
-    B.sur($('propre'), () => { const l = M.debitBlanchi(S, M.revenu(S)) * (1 - M.commission(S)); return `Argent propre : il paie les grades, les améliorations, les lieutenants et la police. ${l > 0 ? `Tu en gagnes ${arg(l)} par seconde.` : 'Il te faut un commerce pour en gagner.'}`; });
+    B.sur($('debit'), () => { const rev = M.revenu(S); return `Ce qui entre vraiment dans ta caisse sale chaque jour : ${arg(rev * M.ECO.JOUR)} de revenus, moins ${arg(M.debitBlanchi(S, rev) * M.ECO.JOUR)} envoyés au blanchiment. Un jour de jeu dure ${M.ECO.JOUR} secondes.`; });
+    B.sur($('propre'), () => { const l = M.debitBlanchi(S, M.revenu(S)) * (1 - M.commission(S)); return `Argent propre : il paie les grades, les améliorations, les lieutenants et la police. ${l > 0 ? `Tu en gagnes ${parJour(l)}.` : 'Il te faut un commerce pour en gagner.'}`; });
     B.sur($('j-chaleur'), () => `L'attention de la police. Elle se dirige vers ${Math.round(M.cibleChaleur(S))}. À 100, descente : une part de ta caisse saisie, un milieu fermé deux minutes et ton dossier qui grossit.\nPour la baisser : style discret, contacts, marchandise plus douce.`);
     B.sur($('j-dossier'), () => 'Les preuves contre toi. Descentes, échecs et mauvais choix le remplissent. À 100, procès, et peut-être la prison.\nPour le baisser : garde la chaleur sous 35, ou fais disparaître des pièces dans l\'onglet Police.');
     const deal = (ev) => { if (S.justice) return; const g = M.dealer(S), r = $('scene').getBoundingClientRect(), f = el('span', {}, '+' + arg(g));
@@ -583,9 +588,9 @@
     const doc = document.documentElement; if (doc.dataset.ville !== S.ville) doc.dataset.ville = S.ville;
     const rev = M.revenu(S), lav = M.debitBlanchi(S, rev), v = M.V[S.ville], mult = M.multEffets(S);
     mettre($('rang'), S.justice === 'cellule' ? 'Détenu' : S.justice ? 'Accusé' : D.RANGS[S.rang].nom);
-    mettre($('lieu'), `${v.nom}, ${v.annee}` + (S.generation > 1 ? `, génération ${S.generation}` : ''));
+    mettre($('lieu'), `${v.nom}, ${v.annee}, jour ${1 + Math.floor(S.t / M.ECO.JOUR)}` + (S.generation > 1 ? `, génération ${S.generation}` : ''));
     mettre($('sale'), arg(S.sale));
-    mettre($('debit'), `+${arg(rev - lav)} par seconde` + (mult !== 1 ? ` (×${mult.toLocaleString('fr-FR', { maximumFractionDigits: 1 })} en ce moment)` : '') + (M.retour(S) > 1 ? ', retour en ville ×3' : ''));
+    mettre($('debit'), `+${parJour(rev - lav)}` + (mult !== 1 ? ` (×${mult.toLocaleString('fr-FR', { maximumFractionDigits: 1 })} en ce moment)` : '') + (M.retour(S) > 1 ? ', retour en ville ×2' : ''));
     mettre($('propre'), `${arg(S.propre)} propres`);
     mettre($('deal'), S.justice ? 'Tu ne deales plus rien ici' : `Dealer ${M.nomProduit(S, M.vendu(S, M.quartiers(S)[0].id))}, +${arg(M.gainDeal(S))}`); $('deal').disabled = !!S.justice;
     for (const [id, quoi] of [['j-chaleur', 'chaleur'], ['j-dossier', 'dossier'], ['propre', 'propre'], ['debit', 'debit']]) $(id).style.display = G.visible(S, quoi) ? '' : 'none';

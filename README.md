@@ -19,7 +19,7 @@ La partie est enregistrée dans le navigateur (code d'export dans l'onglet Carne
 - Chaque commerce appartient à un patron qu'il faut convaincre (cadeau, offre, corruption, menace), et chaque produit à un fournisseur à entretenir.
 - Pour blanchir : des commerces (sûrs, en continu) ou des placements (rap, boxe, cinéma...), plus risqués et plus rentables.
 - La **chaleur** à 100 provoque une descente. Le **dossier** à 100 provoque un procès, et souvent la prison :
-  on repart de presque zéro, avec une partie des contacts, les lieutenants fidèles et des revenus triplés
+  on repart de presque zéro, avec une partie des contacts, les lieutenants fidèles et des revenus doublés
   jusqu'au retour à l'ancien grade.
 - Dès le grade de baron, on peut passer la main : cinq villes et époques à conquérir, chacune avec ses règles.
 
@@ -28,9 +28,10 @@ La partie est enregistrée dans le navigateur (code d'export dans l'onglet Carne
 - `js/donnees.js`, `js/decisions.js` : tout le contenu (textes, villes, évènements, décisions).
 - `js/territoire.js` : la carte, les clans, la guerre et la diplomatie.
 - `js/gestion.js` : aménagements, lieutenants en poste, commerces par zone, contrats.
+- `js/economie.js` : la grille des prix et des revenus, en francs de 1993 (un jour de jeu = 10 secondes).
 - `js/arsenal.js` : armes et véhicules.
 - `js/personnes.js` : patrons et fournisseurs, leurs caractères et leurs répliques.
-- `js/moteur.js` : les règles, sans affichage. Les réglages d'équilibrage sont dans `EQ`.
+- `js/moteur.js` : les règles, sans affichage. Les prix sont dans `js/economie.js`, les autres réglages dans `EQ`.
 - `js/guide.js` : les conseils de départ et l'apparition progressive des onglets.
 - `js/bulles.js` : les bulles d'aide (survol, clavier, appui long).
 - `js/scene.js` : la ville dessinée. `js/ui.js` : l'interface.
