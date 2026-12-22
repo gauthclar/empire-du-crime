@@ -133,8 +133,8 @@ textarea { width: 100%; max-width: 46rem; height: 5rem; padding: .6rem; backgrou
 .zone.vue { paint-order: stroke; }
 .moi polygon { fill: var(--accent); } .zone.moi text { fill: var(--sur-accent); } i.moi { background: var(--accent); }
 .casta polygon { fill: #8a5238; } i.casta { background: #8a5238; }
-.anciens polygon { fill: #6f5bab; } i.anciens { background: #6f5bab; }
-.dockers polygon { fill: #3a6ea8; } i.dockers { background: #3a6ea8; }
+.anciens polygon { fill: #dccbf7; } .zone.anciens text { fill: #2a1a45; } i.anciens { background: #dccbf7; }
+.dockers polygon { fill: #1d66c2; } i.dockers { background: #1d66c2; }
 .libre polygon { fill: color-mix(in srgb, var(--doux) 35%, var(--carte)); } .zone.libre text { fill: var(--encre); } i.libre { background: color-mix(in srgb, var(--doux) 35%, var(--carte)); }
 .assiegee polygon { animation: siege .7s ease-in-out infinite alternate; }
 @keyframes siege { to { fill: #e0452c; } }
@@ -176,7 +176,7 @@ button { -webkit-touch-callout: none; user-select: none; -webkit-user-select: no
   .ligne.sans .actions { grid-column: 1; }
   .promo { grid-template-columns: 1fr; }
   /* Sur téléphone, chaque ligne du tableau devient une fiche, avec le nom de la colonne devant */
-  .zone text { font-size: 17.5px; } .zone .force { font-size: 15.5px; }
+  .zone text { font-size: 16.5px; } .zone .force { font-size: 15px; }
   .historique thead { display: none; }
   .historique tr { display: block; padding: .7rem 0; border-top: 1px solid var(--carte); }
   .historique td, .historique td:first-child { display: grid; grid-template-columns: 7rem 1fr; gap: .75rem; padding: .2rem 0; border: 0; white-space: normal; }

@@ -3,9 +3,9 @@
 (function (racine) {
   'use strict';
   const CLANS = [
-    { id: 'casta', nom: 'Les frères Casta', texte: 'Bagarreurs et susceptibles. Attaquent souvent.', rel: -25, ardeur: 1.4 },
-    { id: 'anciens', nom: 'Les Anciens', texte: 'Riches, patients, sensibles aux bonnes manières.', rel: 10, ardeur: 0.6 },
-    { id: 'dockers', nom: 'Le clan des Docks', texte: 'Tiennent les quais. Loyaux envers qui tient parole.', rel: 0, ardeur: 1 },
+    { id: 'casta', nom: 'Les frères Casta', court: 'Casta', texte: 'Bagarreurs et susceptibles. Attaquent souvent.', rel: -25, ardeur: 1.4 },
+    { id: 'anciens', nom: 'Les Anciens', court: 'Anciens', texte: 'Riches, patients, sensibles aux bonnes manières.', rel: 10, ardeur: 0.6 },
+    { id: 'dockers', nom: 'Le clan des Docks', court: 'Docks', texte: 'Tiennent les quais. Loyaux envers qui tient parole.', rel: 0, ardeur: 1 },
   ];
   // Grille 4 x 3 : type de clientèle (voir QUARTIERS), occupant et force de départ.
   const DEPART = [

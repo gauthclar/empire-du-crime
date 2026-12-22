@@ -408,8 +408,9 @@
     const majs = [], zones = M.G.carte(S.ville), plan = svg('svg', { viewBox: '-6 -6 612 412', role: 'group', 'aria-label': 'Carte de la ville' });
     zones.forEach((z, i) => {
       const o = S.zones[i].o, g = svg('g', { class: `zone ${o || 'libre'}${i === zoneVue ? ' vue' : ''}${S.attaque && S.attaque.zone === i ? ' assiegee' : ''}`, role: 'button', tabindex: 0 });
-      const force = svg('text', { x: z.centre[0], y: z.centre[1] + 19, class: 'force' });
-      g.append(svg('polygon', { points: z.poly.map((p) => p.map((v) => v.toFixed(1)).join()).join(' ') }), svg('text', { x: z.centre[0], y: z.centre[1] }, z.nom), force);
+      const force = svg('text', { x: z.centre[0], y: z.centre[1] + 13, class: 'force' });
+      g.append(svg('polygon', { points: z.poly.map((p) => p.map((v) => v.toFixed(1)).join()).join(' ') }), svg('text', { x: z.centre[0], y: z.centre[1] - 6 }, z.nom), force);
+      if (o) g.append(svg('text', { x: z.centre[0], y: z.centre[1] + 31, class: 'force' }, o === 'moi' ? 'Toi' : Z.clan(o).court));
       const voir = () => { zoneVue = i; rafraichir(); };
       g.addEventListener('click', voir);
       g.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); voir(); $('contenu').querySelector('.zone.vue').focus(); } });
