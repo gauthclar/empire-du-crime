@@ -1,0 +1,45 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Empire du crime</title>
+<meta name="description" content="Un jeu idle : commence petit dealer, finis parrain. Ou en prison.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%2311404f'/%3E%3Cpath d='M4 19h24v3H4zM9 19l2-10q5 3 10 0l2 10z' fill='%23f2b84b'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<main id="jeu">
+  <section id="scene" aria-label="Ta ville">
+    <canvas id="ville" aria-hidden="true"></canvas>
+    <header id="affiche">
+      <h1 id="rang"></h1>
+      <p id="lieu"></p>
+      <p id="sale"></p>
+      <p id="debit"></p>
+      <p id="propre"></p>
+    </header>
+    <div id="flottants" aria-hidden="true"></div>
+    <div id="appel" aria-live="polite"></div>
+    <footer id="pied">
+      <div class="jauges">
+        <div class="jauge" id="j-chaleur"><span>Chaleur</span><b></b><i><u></u></i></div>
+        <div class="jauge" id="j-dossier"><span>Dossier</span><b></b><i><u></u></i></div>
+      </div>
+      <button id="deal" type="button"></button>
+    </footer>
+  </section>
+  <section id="panneau" aria-label="Ton empire">
+    <nav id="onglets" role="tablist" aria-label="Sections"></nav>
+    <p id="nouvelle" role="status"></p>
+    <div id="contenu" role="tabpanel" tabindex="-1"></div>
+  </section>
+</main>
+<noscript>Ce jeu a besoin de JavaScript.</noscript>
+<script src="js/donnees.js"></script>
+<script src="js/decisions.js"></script>
+<script src="js/moteur.js"></script>
+<script src="js/scene.js"></script>
+<script src="js/ui.js"></script>
+</body>
+</html>

@@ -1,0 +1,121 @@
+@font-face { font-family: Shrikhand; src: url(polices/shrikhand-latin-400-normal.woff2) format("woff2"); font-display: swap; }
+@font-face { font-family: Archivo; src: url(polices/archivo-latin-wght-normal.woff2) format("woff2"); font-weight: 100 900; font-display: swap; }
+
+/* Une palette par ville : tout le jeu change de lumière avec elle. */
+:root, [data-ville=marseille] { --ciel:#11404f; --horizon:#f0a35b; --soleil:#f7d9a0; --ombre:#0b2530; --titre:#fbeecb;
+  --fond:#12323d; --carte:#1b4350; --encre:#f3e9d2; --doux:#afc6c2; --accent:#f2b84b; --sur-accent:#2a1b05; --bon:#9bd8a3; --mauvais:#ff9a82; }
+[data-ville=chicago] { --ciel:#43534b; --horizon:#e3d9b0; --soleil:#fbf3d2; --ombre:#25302b; --titre:#fff8df;
+  --fond:#d9ddcb; --carte:#eceee1; --encre:#1f2a26; --doux:#4c5a54; --accent:#7a2e2b; --sur-accent:#fff4e6; --bon:#24603a; --mauvais:#9c2318; }
+[data-ville=miami] { --ciel:#3b2a7a; --horizon:#ff8fa3; --soleil:#ffe08a; --ombre:#241a4d; --titre:#fff0f4;
+  --fond:#2d2266; --carte:#3b2f80; --encre:#fff0f4; --doux:#cbc0f1; --accent:#5ce0d2; --sur-accent:#0c2f35; --bon:#9fe8b0; --mauvais:#ffa995; }
+[data-ville=tokyo] { --ciel:#7c1f2e; --horizon:#f4c9bc; --soleil:#fff5ee; --ombre:#3a1220; --titre:#fff1ea;
+  --fond:#f1dbd4; --carte:#fcefea; --encre:#35131d; --doux:#74454f; --accent:#ab1e2d; --sur-accent:#ffffff; --bon:#1f5f3a; --mauvais:#a3271c; }
+[data-ville=neoparis] { --ciel:#0b2e4f; --horizon:#9be1e8; --soleil:#f2fffc; --ombre:#08203a; --titre:#eafbff;
+  --fond:#0f3557; --carte:#17456e; --encre:#e6f8ff; --doux:#a6cbe0; --accent:#ff8ad1; --sur-accent:#3b0a2b; --bon:#a6ebb8; --mauvais:#ffb0a5; }
+
+* { box-sizing: border-box; margin: 0; scrollbar-color: color-mix(in srgb, var(--doux) 55%, transparent) transparent; }
+html { font: 400 16px/1.45 Archivo, "Segoe UI", sans-serif; font-variant-numeric: tabular-nums; }
+body { background: var(--fond); color: var(--encre); }
+button, input, textarea { font: inherit; color: inherit; }
+button { cursor: pointer; }
+:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+#jeu { display: grid; grid-template-columns: minmax(340px, 41%) 1fr; height: 100vh; height: 100dvh; }
+
+/* L'affiche */
+#scene { position: relative; overflow: hidden; display: flex; flex-direction: column; color: var(--titre); background: var(--ciel); }
+#ville { position: absolute; inset: 0; width: 100%; height: 100%; cursor: pointer; }
+#affiche { position: relative; padding: 1.5rem 1.75rem; pointer-events: none; }
+#rang { font: 400 clamp(2rem, 4.2vw, 3.6rem)/1 Shrikhand, Georgia, serif; }
+#lieu { margin-top: .4rem; }
+#sale { margin-top: 1.1rem; font-size: clamp(1.7rem, 3vw, 2.5rem); font-weight: 750; line-height: 1.1; font-stretch: 100%; }
+#propre { font-weight: 600; }
+#flottants span { position: absolute; font-weight: 750; font-size: 1.15rem; pointer-events: none; color: var(--titre); text-shadow: 0 1px 4px var(--ombre); animation: monte .9s ease-out forwards; }
+@keyframes monte { to { transform: translateY(-70px); opacity: 0; } }
+#pied { position: relative; margin-top: auto; padding: 1rem 1.75rem 1.5rem; background: linear-gradient(transparent, var(--ombre) 45%); }
+.jauges { display: grid; grid-template-columns: 1fr 1fr; gap: 1.25rem; margin-bottom: .9rem; }
+.jauge { display: flex; flex-wrap: wrap; justify-content: space-between; }
+.jauge i { display: block; width: 100%; height: 8px; margin-top: .25rem; background: rgb(255 255 255 / .22); border-radius: 4px; overflow: hidden; }
+.jauge u { display: block; height: 100%; width: 0; background: var(--soleil); transition: width .3s linear; }
+.jauge.danger u { background: #ff5a3c; }
+.jauge.danger b { color: #ffb3a1; }
+#deal { width: 100%; padding: .85rem 1rem; border: 0; border-radius: 10px; background: var(--accent); color: var(--sur-accent); font-weight: 750; font-size: 1.15rem; box-shadow: 0 4px 0 color-mix(in srgb, var(--accent) 55%, black); }
+#deal:active { transform: translateY(3px); box-shadow: 0 1px 0 color-mix(in srgb, var(--accent) 55%, black); }
+#deal:disabled { opacity: .5; cursor: default; }
+
+/* Le téléphone sonne : posé sur la scène pour ne jamais décaler le panneau */
+#appel { position: relative; margin: auto 1.25rem 0; }
+.appel { background: var(--carte); color: var(--encre); padding: 1rem 1.1rem; border-radius: 4px 18px 18px 18px; box-shadow: 0 10px 30px rgb(0 0 0 / .35); }
+.appel h2 { font-size: 1rem; }
+.appel p { margin: .3rem 0 .8rem; }
+
+/* Le panneau */
+#panneau { display: flex; flex-direction: column; min-width: 0; min-height: 0; }
+#onglets { display: flex; gap: .25rem; padding: .9rem 1.5rem 0; overflow-x: auto; border-bottom: 2px solid var(--carte); }
+#onglets button { flex: none; padding: .55rem .8rem .7rem; background: none; border: 0; border-bottom: 3px solid transparent; color: var(--doux); font-weight: 600; }
+#onglets button[aria-selected=true] { color: var(--encre); border-color: var(--accent); }
+#onglets button:focus-visible { outline-offset: -3px; }
+#onglets sup { margin-left: .3rem; padding: .05rem .4rem; border-radius: 9px; background: var(--accent); color: var(--sur-accent); font-size: .75rem; vertical-align: 1px; }
+#nouvelle { padding: .55rem 1.75rem; min-height: 2.6rem; color: var(--doux); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#nouvelle.bon { color: var(--bon); } #nouvelle.mauvais { color: var(--mauvais); }
+#contenu { flex: 1; overflow-y: auto; padding: .25rem 1.75rem 3rem; }
+#contenu:focus { outline: none; }
+h2 { font-size: 1.3rem; line-height: 1.25; }
+.titre { font: 400 1.65rem/1.15 Shrikhand, Georgia, serif; }
+.doux { color: var(--doux); } .bon { color: var(--bon); } .mauvais { color: var(--mauvais); }
+.intro { max-width: 64ch; margin: .4rem 0 1.2rem; }
+section.bloc { margin-bottom: 2rem; }
+.tete { display: flex; flex-wrap: wrap; align-items: end; justify-content: space-between; gap: .5rem 1rem; margin-bottom: .6rem; }
+.tete p { color: var(--doux); font-size: .925rem; }
+.ligne { display: grid; grid-template-columns: 3.2rem minmax(0, 1fr) auto; gap: .3rem 1rem; align-items: center; padding: .65rem 0; border-top: 1px solid var(--carte); }
+.ligne > .n { font-size: 1.45rem; font-weight: 750; text-align: right; }
+.ligne.zero > .n { color: var(--doux); }
+.ligne.sans { grid-template-columns: minmax(0, 1fr) auto; }
+.ligne.sans > .n { display: none; }
+.ligne h3 { font-size: 1rem; font-weight: 650; }
+.ligne p { font-size: .925rem; color: var(--doux); }
+.actions { display: flex; gap: .5rem; flex-wrap: wrap; justify-content: end; }
+.b { padding: .5rem .85rem; min-width: 7.6rem; border: 2px solid var(--accent); border-radius: 8px; background: var(--accent); color: var(--sur-accent); font-weight: 650; line-height: 1.2; }
+.b small { display: block; font-size: .85rem; font-weight: 500; }
+.b.creux { background: none; color: var(--encre); }
+.b[aria-disabled=true] { background: none; border-color: color-mix(in srgb, var(--doux) 45%, transparent); color: var(--doux); cursor: default; }
+.seg { display: inline-flex; border: 2px solid var(--carte); border-radius: 8px; overflow: hidden; }
+.seg button { padding: .3rem .7rem; border: 0; background: none; color: var(--doux); font-size: .925rem; font-weight: 600; }
+.seg button[aria-pressed=true] { background: var(--carte); color: var(--encre); }
+.promo { display: grid; grid-template-columns: 1fr auto; gap: .5rem 1rem; align-items: center; padding: 1rem 1.1rem; margin-bottom: 1.5rem; background: var(--carte); border-radius: 12px; }
+.promo p { font-size: .95rem; }
+.barre { grid-column: 1 / -1; height: 6px; border-radius: 3px; background: color-mix(in srgb, var(--doux) 30%, transparent); overflow: hidden; }
+.barre i { display: block; height: 100%; width: 0; background: var(--accent); }
+.choix { display: grid; gap: .5rem; }
+.choix button { text-align: left; padding: .7rem .9rem; border: 2px solid color-mix(in srgb, var(--doux) 45%, transparent); border-radius: 10px; background: none; }
+.choix button:hover { border-color: var(--accent); }
+.choix button[aria-disabled=true] { opacity: .55; cursor: default; }
+.choix b { display: block; font-weight: 700; }
+.choix span { display: block; font-size: .925rem; }
+.decision { margin-bottom: 2rem; max-width: 46rem; }
+.decision h2 { margin-bottom: .7rem; }
+.grille { display: grid; grid-template-columns: repeat(auto-fill, minmax(15rem, 1fr)); gap: .3rem 1.5rem; padding: 0; list-style: none; }
+.grille li { padding: .5rem 0; border-top: 1px solid var(--carte); }
+.grille li.non { color: var(--doux); }
+.journal { padding: 0; list-style: none; max-width: 46rem; }
+.journal li { padding: .35rem 0; }
+input[type=range] { width: 100%; max-width: 26rem; accent-color: var(--accent); }
+textarea { width: 100%; max-width: 46rem; height: 5rem; padding: .6rem; background: var(--carte); border: 2px solid transparent; border-radius: 8px; font-size: .85rem; }
+.verdict { max-width: 46rem; padding-top: 1.5rem; }
+.verdict .titre { font-size: clamp(2.2rem, 4vw, 3.4rem); }
+
+@media (max-width: 860px) {
+  #jeu { display: block; height: auto; }
+  #scene { height: 27rem; }
+  #affiche { padding: 1rem 1.1rem; } #sale { margin-top: .6rem; }
+  #pied { padding: .75rem 1.1rem 1rem; }
+  #onglets { position: sticky; top: 0; z-index: 2; background: var(--fond); padding: .4rem .6rem 0; }
+  #nouvelle { padding: .5rem 1.1rem; white-space: normal; }
+  #contenu { padding: .25rem 1.1rem 4rem; overflow: visible; }
+  #appel { position: fixed; z-index: 3; inset: auto .6rem .6rem; margin: 0; }
+  .ligne { grid-template-columns: 2.4rem minmax(0, 1fr); }
+  .ligne .actions { grid-column: 2; justify-content: start; }
+  .ligne.sans { grid-template-columns: 1fr; }
+  .ligne.sans .actions { grid-column: 1; }
+  .promo { grid-template-columns: 1fr; }
+}
+@media (prefers-reduced-motion: reduce) { #flottants span { animation-duration: .01s; } .jauge u { transition: none; } }

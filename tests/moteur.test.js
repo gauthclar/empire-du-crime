@@ -1,0 +1,139 @@
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const M = require('../js/moteur.js');
+const oui = () => 0, non = () => 0.999;
+
+function riche(rang) {
+  const S = M.nouveau(); S.rang = rang; S.rangMax = rang; S.sale = S.propre = 1e30;
+  M.AFFAIRES.filter((a) => a.rang <= rang).forEach((a) => { S.affaires[a.id] = 10; });
+  return S;
+}
+function toutDecider(S) { M.decisionsEnAttente(S).forEach((d) => M.decider(S, d.cle, 0, oui)); }
+
+test('contenu : chaque ville nomme ses 24 affaires et chaque choix risqué a un échec', () => {
+  M.D.VILLES.forEach((v) => assert.equal(v.affaires.length, 24, v.id));
+  const choix = [...M.D.EVENEMENTS, M.D.TRAHISON].flatMap((e) => e.choix)
+    .concat(Object.values(M.X.PALIERS).flat().flatMap((d) => d.choix));
+  choix.forEach((c) => { assert.ok(c.ok.r, c.nom); assert.equal(c.p !== undefined, !!c.ko, c.nom); });
+  assert.deepEqual(Object.keys(M.X.PALIERS), ['1', '2', '3', '4', '5', '6', '7', '8']);
+});
+
+test('on peut démarrer : dealer paie la première affaire, qui rapporte', () => {
+  const S = M.nouveau();
+  for (let i = 0; i < 12; i++) M.dealer(S);
+  assert.ok(M.acheterAffaire(S, 'rue0', 1));
+  const avant = S.gagne; M.tick(S, 10, non);
+  assert.ok(S.gagne > avant);
+});
+
+test('un achat impossible ne change rien', () => {
+  const S = M.nouveau();
+  assert.equal(M.acheterAffaire(S, 'rue0', 1), false);
+  S.sale = 1e20;
+  assert.equal(M.acheterAffaire(S, 'casse0', 1), false, 'milieu fermé à ce rang');
+  assert.equal(S.sale, 1e20);
+});
+
+test('acheter au maximum ne dépense jamais plus que la caisse', () => {
+  for (const argent of [10, 137, 5e4, 1.23e9]) {
+    const S = M.nouveau(); S.sale = argent;
+    assert.ok(M.acheterAffaire(S, 'rue0', 'max')); assert.ok(S.sale >= 0);
+    assert.ok(M.lotAffaire(S, 'rue0', 1).cout > S.sale);
+  }
+});
+
+test('le blanchiment convertit moins la commission', () => {
+  const S = M.nouveau(); S.affaires.rue0 = 5; S.facades.laverie = 50; S.part = 1;
+  const rev = M.revenu(S); M.tick(S, 1, non);
+  assert.ok(Math.abs(S.propre - rev * (1 - M.commission(S))) < 1e-9);
+  assert.ok(Math.abs(S.sale) < 1e-9);
+});
+
+test('la promotion attend que toutes les décisions soient prises', () => {
+  const S = riche(0);
+  assert.ok(M.monter(S)); assert.equal(M.decisionsEnAttente(S).length, 3);
+  assert.equal(M.monter(S), false);
+  toutDecider(S); assert.ok(M.monter(S)); assert.equal(S.rang, 2);
+});
+
+test('une décision agit durablement et ne se prend qu\'une fois', () => {
+  const S = riche(1); const avant = M.revenuAffaire(S, M.AFFAIRES[0]);
+  M.decider(S, '1-0', 2, oui);
+  assert.ok(Math.abs(M.revenuAffaire(S, M.AFFAIRES[0]) / avant - 2) < 1e-9);
+  assert.equal(M.decider(S, '1-0', 0, oui), null);
+});
+
+test('un mauvais choix alimente le dossier, un dossier plein ouvre le procès et arrête le temps', () => {
+  const S = riche(1); S.dossier = 90;
+  M.decider(S, '1-1', 1, non);
+  assert.equal(S.justice, 'proces');
+  const t = S.t; M.tick(S, 10, non); assert.equal(S.t, t);
+  assert.equal(M.lancerCoup(S, 'recette'), false);
+});
+
+test('la prison remet presque tout à zéro mais garde contacts et fidèles', () => {
+  const S = riche(5); toutDecider(S);
+  S.contacts = { agent: 6, greffier: 1 }; S.hommes = { momo: { loyaute: 80 }, vera: { loyaute: 30 } };
+  S.justice = 'proces';
+  assert.equal(M.plaider(S, 'avocat', non).libre, false);
+  const N = M.purger(S, 'droit', non);
+  assert.equal(N.rang, 0); assert.equal(N.sale, 0); assert.equal(N.propre, 0);
+  assert.deepEqual(N.affaires, {}); assert.deepEqual(N.choix, {});
+  assert.deepEqual(N.contacts, { agent: 3, greffier: 1 });
+  assert.deepEqual(Object.keys(N.hommes), ['momo']);
+  assert.equal(N.peines, 1); assert.equal(N.dossier, 0); assert.equal(N.justice, null);
+  assert.equal(M.retour(N), 3); assert.equal(N.generation, 1);
+});
+
+test('plaider coupable garde plus de contacts, être relaxé garde l\'empire', () => {
+  const S = riche(3); S.contacts = { agent: 8 }; S.justice = 'proces';
+  M.plaider(S, 'coupable', oui); assert.equal(M.restes(S).contacts.agent, 6);
+  const L = riche(3); L.justice = 'proces';
+  assert.ok(M.plaider(L, 'avocat', oui).libre); assert.equal(L.rang, 3); assert.equal(L.justice, null);
+});
+
+test('évasion : réussie elle rend la moitié du grade, ratée elle coûte les contacts', () => {
+  const faire = (rng) => { const S = riche(6); S.contacts = { agent: 4 }; S.justice = 'cellule'; S.peine = 0.5; return M.purger(S, 'evasion', rng); };
+  const a = faire(oui), b = faire(non);
+  assert.equal(a.rang, 3); assert.deepEqual(a.contacts, { agent: 2 });
+  assert.equal(b.rang, 0); assert.deepEqual(b.contacts, {});
+});
+
+test('chaleur au maximum : descente, fermeture et trace au dossier', () => {
+  const S = riche(7); S.chaleur = 99.99; M.D.MILIEUX.forEach((m) => { S.modes[m.id] = 2; });
+  const r = M.tick(S, 5, non);
+  assert.ok(r.descente); assert.equal(S.rafles, 1); assert.ok(S.dossier > 0); assert.ok(M.ferme(S, r.descente.milieu));
+});
+
+test('l\'absence rapporte, plafonnée, sans jamais ouvrir de procès', () => {
+  const S = riche(2); S.sale = 0; S.dossier = 99; S.coups = [{ id: 'fourgon', fin: 100 }];
+  const g = M.absence(S, 8 * 3600, non), T = riche(2); T.sale = 0;
+  const h = M.absence(T, 100 * 3600, non);
+  assert.ok(g.sale > 0); assert.ok(Math.abs(g.sale - h.sale) < g.sale * 1e-9); assert.equal(S.justice, null);
+});
+
+test('passer la main garde l\'héritage et refuse une ville pas encore ouverte', () => {
+  const S = riche(8); S.gagne = 1e18;
+  assert.equal(M.passerLaMain(S, 'neoparis'), null);
+  const N = M.passerLaMain(S, 'chicago');
+  assert.equal(N.generation, 2); assert.equal(N.rang, 0); assert.ok(N.heritageTotal > 0); assert.equal(N.ville, 'chicago');
+});
+
+test('placement : la mise part sale, revient propre, et un bide marque le dossier', () => {
+  M.D.PLACEMENTS.forEach((p) => { assert.equal(p.noms.length, M.D.VILLES.length); assert.equal(p.textes.length, 3); assert.ok(p.carton[0] + p.correct[0] < 1); });
+  const faire = (rng) => { const S = M.nouveau(); S.sale = 1000; assert.ok(M.placer(S, 'musique', 0.5)); assert.equal(S.sale, 500);
+    assert.equal(M.placer(S, 'musique', 0.5), false, 'déjà en cours'); assert.equal(M.placer(S, 'boxe', 0.5), false, 'rang trop bas');
+    M.tick(S, 181, rng); assert.equal(S.placements.length, 0); return S; };
+  const a = faire(oui), b = faire(non);
+  assert.equal(a.propre, 1100); assert.equal(a.cartons, 1); assert.equal(a.dossier, 0);
+  assert.equal(b.propre, 75); assert.ok(b.dossier > 0);
+});
+
+test('sauvegarde : aller-retour fidèle, et données abîmées écartées', () => {
+  const S = riche(4); toutDecider(S); S.hommes = { momo: { loyaute: 40 } }; S.justice = 'proces';
+  assert.deepEqual(JSON.parse(JSON.stringify(M.charger(JSON.stringify(S)))), JSON.parse(JSON.stringify(S)));
+  assert.equal(M.charger('pas du json'), null); assert.equal(M.charger('{"v":99}'), null);
+  const X = M.charger(JSON.stringify({ v: 1, sale: 'x', affaires: { zzz: 3, rue0: 'a', rue1: 2 }, choix: { '9-9': { i: 0 } }, ville: 'atlantide', hommes: { momo: null } }));
+  assert.equal(X.sale, 0); assert.deepEqual(X.affaires, { rue1: 2 }); assert.deepEqual(X.choix, {}); assert.equal(X.ville, 'marseille');
+  M.tick(X, 1, non);
+});

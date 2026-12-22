@@ -1,0 +1,471 @@
+/* Règles du jeu, sans affichage : tourne à l'identique dans le navigateur et sous Node. */
+(function (racine) {
+  'use strict';
+  const D = typeof module !== 'undefined' && module.exports ? require('./donnees.js') : racine.Donnees;
+
+  const X = typeof module !== 'undefined' && module.exports ? require('./decisions.js') : racine.Decisions;
+
+  // ---- Équilibrage -------------------------------------------------------
+  const EQ = {
+    coutBase: 10, coutRatio: 5.6, revBase: 0.6, revRatio: 4.3,
+    croissance: 1.13, croissanceFacade: 1.15,
+    paliers: [10, 25, 50, 100, 150, 200, 300, 400, 500, 600, 700, 800, 900, 1000],
+    rangFacteur: 6, commission: 0.35, perteRafle: 0.3,
+    absenceHeures: 8, absencePart: 0.5,
+    heritageSeuil: 1e12, heritageExp: 0.16, heritageBonus: 0.04, rangHeritage: 5,
+  };
+  const MODES = [
+    { nom: 'Discret', rev: 0.6, expo: 0.35 },
+    { nom: 'Normal', rev: 1, expo: 1 },
+    { nom: 'Agressif', rev: 1.6, expo: 2.2 },
+  ];
+
+  const AFFAIRES = [];
+  D.MILIEUX.forEach((m, i) => { for (let k = 0; k < 3; k++) {
+    const x = i * 3 + k;
+    AFFAIRES.push({ id: m.id + k, x, milieu: m.id, rang: i,
+      cout: EQ.coutBase * EQ.coutRatio ** x, rev: EQ.revBase * EQ.revRatio ** x });
+  } });
+  const parId = (liste) => Object.fromEntries(liste.map((e) => [e.id, e]));
+  const A = parId(AFFAIRES), M = parId(D.MILIEUX), H = parId(D.HOMMES), C = parId(D.COUPS);
+  const FACADES = D.FACADES.map((f, i) => ({ ...f, rang: i, cout: 5 * AFFAIRES[i * 3].cout, cap: 3 * AFFAIRES[i * 3].rev }));
+  const CONTACTS = D.CONTACTS.map((c) => ({ ...c, cout: 4 * AFFAIRES[c.rang * 3].cout }));
+  const F = parId(FACADES), K = parId(CONTACTS), T = parId(D.ATOUTS), V = parId(D.VILLES), I = parId(D.PLACEMENTS);
+  const CONTACT_MAX = 10, AMELIO_MAX = 6;
+
+  // ---- État --------------------------------------------------------------
+  function nouveau() {
+    return { v: 1, t: 0, sale: 0, propre: 0, chaleur: 0, gagne: 0, gagneTotal: 0, rang: 0, rangMax: 0,
+      affaires: {}, amelio: {}, modes: {}, facades: {}, part: 0.4, contacts: {}, hommes: {}, coups: [],
+      effets: [], fermes: {}, evenement: null, prochainEvt: 90, prochainJackpot: 60,
+      ville: 'marseille', generation: 1, choix: {}, bonusPeine: null, dossier: 0, nettoyages: 0, justice: null, peines: 0, ancienRang: 0, conquises: [], heritage: 0, heritageTotal: 0, atouts: {},
+      succes: {}, journal: [], clics: 0, rafles: 0, coupsReussis: 0, departs: 0, placements: [], cartons: 0 };
+  }
+  function noter(S, texte, ton) {
+    S.journal.unshift({ texte, ton: ton || '', t: S.t });
+    S.journal.length = Math.min(S.journal.length, 30);
+  }
+  const niv = (S, id) => S.affaires[id] || 0;
+  const atout = (S, id) => S.atouts[id] || 0;
+  const niveauMilieu = (S, m) => niv(S, m + 0) + niv(S, m + 1) + niv(S, m + 2);
+  const perk = (S, m) => Math.floor(niveauMilieu(S, m) / 25);
+  const mode = (S, m) => MODES[S.modes[m] ?? 1];
+  const ferme = (S, m) => (S.fermes[m] || 0) > S.t;
+  const nbPaliers = (n) => EQ.paliers.filter((p) => n >= p).length;
+  const prochainPalier = (n) => EQ.paliers.find((p) => p > n) || null;
+  const nomAffaire = (S, a) => V[S.ville].affaires[a.x];
+
+  // ---- Décisions de palier -----------------------------------------------
+  const memo = new WeakMap();
+  // Fusionne les effets durables de toutes les décisions prises.
+  function mods(S) {
+    const cle = Object.keys(S.choix).length + (S.bonusPeine || '');
+    const vu = memo.get(S);
+    if (vu && vu.cle === cle && vu.src === S.choix) return vu.r;
+    const r = { m: {}, tout: 1, expo: 1, cap: 1, coup: 1, deal: 1, preuve: 1, com: 0 };
+    const appliquer = (e) => {
+      for (const k of ['tout', 'expo', 'cap', 'coup', 'deal', 'preuve']) if (e[k]) r[k] *= e[k];
+      if (e.com) r.com += e.com;
+      if (e.m) for (const m of Object.keys(e.m)) r.m[m] = (r.m[m] || 1) * e.m[m];
+    };
+    for (const [k, c] of Object.entries(S.choix)) {
+      const [rang, i] = k.split('-').map(Number), o = X.PALIERS[rang][i].choix[c.i];
+      appliquer(c.ok ? o.ok : o.ko);
+    }
+    if (S.bonusPeine === 'allies') r.tout *= 1.4;
+    if (S.bonusPeine === 'droit') r.preuve *= 0.6;
+    memo.set(S, { cle, src: S.choix, r }); return r;
+  }
+  function decisionsEnAttente(S) {
+    const l = [];
+    for (let r = 1; r <= S.rang; r++) X.PALIERS[r].forEach((d, i) => { if (!S.choix[r + '-' + i]) l.push({ cle: r + '-' + i, rang: r, ...d }); });
+    return l;
+  }
+  function decider(S, cle, i, rng) {
+    const d = decisionsEnAttente(S).find((x) => x.cle === cle), o = d && d.choix[i];
+    if (!o || S.justice) return null;
+    const ok = o.p === undefined || rng() < o.p, e = ok ? o.ok : o.ko;
+    S.choix[cle] = { i, ok };
+    immediat(S, e);
+    if (e.loyaute) Object.keys(S.hommes).forEach((h) => fidelite(S, h, e.loyaute));
+    noter(S, e.r, ok ? 'bon' : 'mauvais');
+    return { reussi: ok, texte: e.r };
+  }
+  function fidelite(S, h, x) { S.hommes[h].loyaute = Math.max(0, Math.min(100, S.hommes[h].loyaute + x)); }
+  function immediat(S, e) {
+    const r = revenuBase(S) + 0.5;
+    if (e.sale > 0) gagner(S, e.sale * r); else if (e.sale) S.sale = Math.max(0, S.sale + e.sale * r);
+    if (e.propre) S.propre = Math.max(0, S.propre + e.propre * r * 0.4);
+    if (e.chaleur) chauffer(S, e.chaleur);
+    if (e.dossier) instruire(S, e.dossier);
+  }
+
+  // ---- Dossier, procès, prison -------------------------------------------
+  function instruire(S, x) {
+    const avant = S.dossier;
+    S.dossier = Math.max(0, Math.min(100, S.dossier + (x > 0 ? x * mods(S).preuve : x)));
+    if (avant < 50 && S.dossier >= 50) noter(S, 'Un juge d\'instruction a ouvert un dossier à ton nom, et il est déjà épais.', 'mauvais');
+    if (avant < 75 && S.dossier >= 75) noter(S, 'Ton dossier est presque bouclé. Encore une erreur et c\'est le procès.', 'mauvais');
+    if (S.dossier >= 100 && !S.justice) { S.justice = 'proces'; noter(S, 'Arrêté à l\'aube. Le procès s\'ouvre.', 'mauvais'); }
+  }
+  const coutNettoyer = (S) => (400 * revenuBase(S) * 0.4 + 50) * 1.8 ** S.nettoyages;
+  function nettoyer(S) {
+    if (S.dossier < 1 || S.justice || !payer(S, 'propre', coutNettoyer(S))) return false;
+    S.nettoyages++; instruire(S, -20); return true;
+  }
+  const moinsFidele = (S) => Object.keys(S.hommes).sort((a, b) => S.hommes[a].loyaute - S.hommes[b].loyaute)[0];
+  function chanceProces(S, id) {
+    if (id === 'avocat') return Math.min(0.85, 0.4 + 0.04 * (S.contacts.juge || 0) + 0.02 * (S.contacts.greffier || 0) + 0.15 * atout(S, 'avocats'));
+    if (id === 'livrer') return moinsFidele(S) ? 0.75 : 0;
+    return 0;
+  }
+  function plaider(S, id, rng) {
+    if (S.justice !== 'proces' || !X.PROCES.some((p) => p.id === id)) return null;
+    if (id === 'livrer' && !moinsFidele(S)) return null;
+    const libre = rng() < chanceProces(S, id);
+    if (id === 'avocat') S.propre /= 2;
+    if (id === 'livrer') {
+      delete S.hommes[moinsFidele(S)]; S.departs++;
+      Object.keys(S.hommes).forEach((h) => fidelite(S, h, libre ? -25 : -100));
+    }
+    if (libre) { S.justice = null; S.dossier = 40; S.chaleur = Math.min(S.chaleur, 30); noter(S, 'Relaxé. Les photographes ont eu ton meilleur profil.', 'bon'); return { libre }; }
+    S.justice = 'cellule'; S.peine = id === 'coupable' ? 0.75 : 0.5;
+    noter(S, 'Condamné. La porte fait exactement le bruit que tu imaginais.', 'mauvais');
+    return { libre };
+  }
+  // Ce qui t'attend dehors : une part des contacts, et les lieutenants vraiment fidèles.
+  function restes(S) {
+    const part = S.peine || 0.5;
+    const contacts = Object.fromEntries(Object.entries(S.contacts).filter(([, n]) => n > 0).map(([id, n]) => [id, Math.max(1, Math.floor(n * part))]));
+    const fideles = Object.keys(S.hommes).filter((h) => S.hommes[h].loyaute >= 50);
+    return { contacts, fideles, heritage: Math.floor(pointsHeritage(S) / 2) };
+  }
+  function purger(S, id, rng) {
+    if (S.justice !== 'cellule' || !X.CELLULE.some((c) => c.id === id)) return null;
+    const R = restes(S), N = nouveau(), evade = id === 'evasion' && rng() < X.CELLULE.find((c) => c.id === 'evasion').p;
+    GARDES.concat(['ville', 'generation', 'heritage', 'heritageTotal']).forEach((k) => { N[k] = S[k]; });
+    N.peines = S.peines + 1; N.ancienRang = Math.max(S.rang, S.ancienRang);
+    N.heritage += R.heritage; N.heritageTotal += R.heritage;
+    N.contacts = id === 'evasion' && !evade ? {} : R.contacts;
+    R.fideles.forEach((h) => { N.hommes[h] = { loyaute: S.hommes[h].loyaute }; });
+    if (id === 'allies' || id === 'droit') N.bonusPeine = id;
+    appliquerCarnet(N);
+    if (evade) { N.rang = Math.max(N.rang, Math.floor(S.rang / 2)); amorcer(N); }
+    if (id === 'trafic') { N.rang = Math.max(N.rang, S.rang > 0 ? 1 : 0); N.sale = Math.max(N.sale, 60 * A.rue2.cout * prix(N)); }
+    noter(N, evade ? 'Le tunnel débouche derrière la boulangerie. Tu es libre, et tu as faim.'
+      : id === 'evasion' ? 'Le tunnel débouchait dans le bureau du directeur. Tes contacts ne répondent plus.'
+        : 'Libre. Il ne te reste presque rien, sauf quelques numéros que tu connais par cœur.', evade || id !== 'evasion' ? 'bon' : 'mauvais');
+    return N;
+  }
+  // La ville se souvient de toi : revenus x3 tant que tu n'as pas retrouvé ton ancien grade.
+  const retour = (S) => (S.rang < S.ancienRang ? 3 : 1);
+
+  // ---- Revenus -----------------------------------------------------------
+  function multGlobal(S) {
+    return (1 + EQ.heritageBonus * S.heritageTotal) * (1 + 0.25 * atout(S, 'nom')) *
+      (1 + 0.02 * Object.keys(S.succes).length) * (1 + 0.03 * perk(S, 'cyber')) * 1.5 ** S.conquises.length * mods(S).tout * retour(S);
+  }
+  const prix = (S) => V[S.ville].prix;
+  function multHomme(S, m) {
+    const h = D.HOMMES.find((x) => x.milieu === m);
+    return S.hommes[h.id] ? 1 + S.hommes[h.id].loyaute / 50 : 1;
+  }
+  function revenuAffaire(S, a) {
+    const n = niv(S, a.id);
+    if (!n) return 0;
+    return n * a.rev * 2 ** (nbPaliers(n) + (S.amelio[a.id] || 0)) * mode(S, a.milieu).rev *
+      multHomme(S, a.milieu) * (V[S.ville].bonus[a.milieu] || 1) * (mods(S).m[a.milieu] || 1) * multGlobal(S);
+  }
+  const multEffets = (S) => S.effets.reduce((p, e) => (e.fin > S.t ? p * e.val : p), 1);
+  function revenuBase(S) { return AFFAIRES.reduce((s, a) => s + revenuAffaire(S, a), 0); }
+  function revenu(S) {
+    return AFFAIRES.reduce((s, a) => s + (ferme(S, a.milieu) ? 0 : revenuAffaire(S, a)), 0) * multEffets(S);
+  }
+  function gainDeal(S) {
+    return (multGlobal(S) + 0.04 * revenu(S)) * mods(S).deal * (1 + 0.2 * perk(S, 'rue')) * 2 ** atout(S, 'poigne');
+  }
+  function gagner(S, x) { S.sale += x; S.gagne += x; S.gagneTotal += x; }
+  function dealer(S) { const g = gainDeal(S); gagner(S, g); S.clics++; return g; }
+
+  // ---- Blanchiment -------------------------------------------------------
+  function capacite(S) {
+    return FACADES.reduce((s, f) => { const n = S.facades[f.id] || 0; return s + n * f.cap * 2 ** nbPaliers(n); }, 0) *
+      (1 + 0.1 * perk(S, 'nuit')) * mods(S).cap * multGlobal(S);
+  }
+  const commission = (S) => Math.max(0.05, EQ.commission + mods(S).com / 100 - 0.01 * Math.min(15, perk(S, 'cols')) - 0.03 * atout(S, 'comptable'));
+  const debitBlanchi = (S, rev) => Math.min(capacite(S), rev * S.part);
+
+  // ---- Achats ------------------------------------------------------------
+  function coutLot(base, r, n, q) { return base * r ** n * (r ** q - 1) / (r - 1); }
+  function maxLot(base, r, n, argent) { return Math.max(0, Math.floor(Math.log(1 + argent * (r - 1) / (base * r ** n)) / Math.log(r) + 1e-9)); }
+  // q : nombre, ou 'max', ou 'palier'
+  function lot(argent, base, r, n, q) {
+    let k = q;
+    if (q === 'max') k = Math.max(1, maxLot(base, r, n, argent));
+    if (q === 'palier') k = (prochainPalier(n) || n + 1) - n;
+    let cout = coutLot(base, r, n, k);
+    if (q === 'max' && k > 1 && cout > argent) { k--; cout = coutLot(base, r, n, k); }
+    return { k, cout };
+  }
+  const lotAffaire = (S, id, q) => lot(S.sale, A[id].cout * prix(S), EQ.croissance, niv(S, id), q);
+  const lotFacade = (S, id, q) => lot(S.sale, F[id].cout * prix(S), EQ.croissanceFacade, S.facades[id] || 0, q);
+  function payer(S, bourse, cout) {
+    if (!(S[bourse] >= cout)) return false;
+    S[bourse] -= cout; return true;
+  }
+  function acheterAffaire(S, id, q) {
+    if (A[id].rang > S.rang) return false;
+    const l = lotAffaire(S, id, q);
+    if (!payer(S, 'sale', l.cout)) return false;
+    S.affaires[id] = niv(S, id) + l.k; return true;
+  }
+  function acheterFacade(S, id, q) {
+    if (F[id].rang > S.rang) return false;
+    const l = lotFacade(S, id, q);
+    if (!payer(S, 'sale', l.cout)) return false;
+    S.facades[id] = (S.facades[id] || 0) + l.k; return true;
+  }
+  const coutAmelio = (S, id) => A[id].cout * prix(S) * 8 * 25 ** (S.amelio[id] || 0);
+  function ameliorer(S, id) {
+    if (!niv(S, id) || (S.amelio[id] || 0) >= AMELIO_MAX || !payer(S, 'propre', coutAmelio(S, id))) return false;
+    S.amelio[id] = (S.amelio[id] || 0) + 1; return true;
+  }
+  const coutContact = (S, id) => K[id].cout * prix(S) * 4 ** (S.contacts[id] || 0);
+  function corrompre(S, id) {
+    if (K[id].rang > S.rang || (S.contacts[id] || 0) >= CONTACT_MAX || !payer(S, 'propre', coutContact(S, id))) return false;
+    S.contacts[id] = (S.contacts[id] || 0) + 1; return true;
+  }
+  const rangHomme = (id) => Math.max(1, D.MILIEUX.findIndex((m) => m.id === H[id].milieu));
+  const coutHomme = (S, id) => 12 * prix(S) * A[H[id].milieu + 1].cout;
+  function recruter(S, id) {
+    if (S.hommes[id] || rangHomme(id) > S.rang || !payer(S, 'propre', coutHomme(S, id))) return false;
+    S.hommes[id] = { loyaute: 50 }; noter(S, `${H[id].nom} rejoint tes rangs.`, 'bon'); return true;
+  }
+  const coutPrime = (S) => 90 * revenuBase(S) * 0.4 + 10;
+  function prime(S, id) {
+    if (!S.hommes[id] || S.hommes[id].loyaute >= 100 || !payer(S, 'propre', coutPrime(S))) return false;
+    S.hommes[id].loyaute = Math.min(100, S.hommes[id].loyaute + 10); return true;
+  }
+  const coutRang = (S) => S.rang >= 8 ? Infinity : prix(S) * EQ.rangFacteur * EQ.coutBase * EQ.coutRatio ** ((S.rang + 1) * 3);
+  function monter(S) {
+    if (S.rang >= 8 || S.justice || decisionsEnAttente(S).length || !payer(S, 'propre', coutRang(S))) return false;
+    S.rang++; S.rangMax = Math.max(S.rangMax, S.rang);
+    noter(S, `Te voilà ${D.RANGS[S.rang].nom.toLowerCase()}.`, 'bon');
+    if (S.rang === 8 && !S.conquises.includes(S.ville)) {
+      S.conquises.push(S.ville); noter(S, `${V[S.ville].nom} est à toi. Revenus ×1,5 pour toute la lignée.`, 'bon');
+    }
+    return true;
+  }
+
+  // ---- Police ------------------------------------------------------------
+  function exposition(S, m) {
+    if (!niveauMilieu(S, m) || ferme(S, m)) return 0;
+    return M[m].expo * mode(S, m).expo * V[S.ville].expo * mods(S).expo * (1 - 0.02 * Math.min(25, perk(S, 'faux'))) * (1 - 0.08 * atout(S, 'silence'));
+  }
+  const protection = (S) => CONTACTS.reduce((s, c) => s + 1.5 * (S.contacts[c.id] || 0), 0);
+  const cibleChaleur = (S) => Math.max(0, D.MILIEUX.reduce((s, m) => s + exposition(S, m.id), 0) - protection(S));
+  function chauffer(S, x) { S.chaleur = Math.max(0, Math.min(100, S.chaleur + x)); }
+  const coutEtouffer = (S) => 150 * revenuBase(S) * 0.4 + 20;
+  function etouffer(S) {
+    if (S.chaleur < 1 || !payer(S, 'propre', coutEtouffer(S))) return false;
+    chauffer(S, -30); return true;
+  }
+  function rafle(S) {
+    const perte = S.sale * EQ.perteRafle * (atout(S, 'avocats') ? 0.5 : 1);
+    S.sale -= perte; S.rafles++; S.chaleur = 45;
+    const pire = D.MILIEUX.map((m) => m.id).sort((a, b) => exposition(S, b) - exposition(S, a))[0];
+    S.fermes[pire] = S.t + 120; instruire(S, 14);
+    noter(S, `Descente de police. ${M[pire].nom} ferme deux minutes, un tas de billets part sous scellés.`, 'mauvais');
+    return { perte, milieu: pire };
+  }
+
+  // ---- Coups -------------------------------------------------------------
+  const maxCoups = (S) => 1 + atout(S, 'reseau');
+  const rangCoup = (id) => D.MILIEUX.findIndex((m) => m.id === C[id].milieu);
+  function chanceCoup(S, id) {
+    const h = D.HOMMES.find((x) => x.milieu === C[id].milieu);
+    return Math.min(0.97, C[id].chance + (S.hommes[h.id] ? S.hommes[h.id].loyaute / 500 : 0));
+  }
+  const gainCoup = (S, id) => C[id].gain * revenuBase(S) * (1 + 0.1 * perk(S, 'casse')) * mods(S).coup + 20;
+  function lancerCoup(S, id) {
+    if (S.justice || rangCoup(id) > S.rang || S.coups.length >= maxCoups(S) || S.coups.some((c) => c.id === id)) return false;
+    S.coups.push({ id, fin: S.t + C[id].duree }); return true;
+  }
+  function finirCoups(S, rng) {
+    const finis = S.coups.filter((c) => c.fin <= S.t);
+    if (!finis.length) return;
+    S.coups = S.coups.filter((c) => c.fin > S.t);
+    finis.forEach(({ id }) => {
+      if (rng() < chanceCoup(S, id)) {
+        gagner(S, gainCoup(S, id)); S.coupsReussis++; chauffer(S, C[id].chaleur / 2);
+        noter(S, `${C[id].nom} : réussi. Le butin est à la planque.`, 'bon');
+      } else { chauffer(S, C[id].chaleur); instruire(S, C[id].chaleur / 2); noter(S, `${C[id].nom} : raté. Tout le monde est rentré, les mains vides.`, 'mauvais'); }
+    });
+  }
+
+  // ---- Placements --------------------------------------------------------
+  const nomPlacement = (S, id) => I[id].noms[D.VILLES.findIndex((v) => v.id === S.ville)];
+  function placer(S, id, part) {
+    if (S.justice || I[id].rang > S.rang || !(part > 0 && part <= 1) || S.placements.some((p) => p.id === id)) return false;
+    const mise = S.sale * part;
+    if (mise < 1) return false;
+    S.sale -= mise; S.placements.push({ id, mise, fin: S.t + I[id].duree }); return true;
+  }
+  function finirPlacements(S, rng) {
+    const finis = S.placements.filter((p) => p.fin <= S.t);
+    if (!finis.length) return;
+    S.placements = S.placements.filter((p) => p.fin > S.t);
+    finis.forEach(({ id, mise }) => {
+      const d = I[id], x = rng(), i = x < d.carton[0] ? 0 : x < d.carton[0] + d.correct[0] ? 1 : 2;
+      S.propre += mise * [d.carton[1], d.correct[1], d.bide][i];
+      if (i === 0) S.cartons++;
+      if (i === 2) instruire(S, d.trace);
+      noter(S, nomPlacement(S, id) + ' : ' + d.textes[i], ['bon', '', 'mauvais'][i]);
+    });
+  }
+
+  // ---- Évènements --------------------------------------------------------
+  const defEvt = (id) => id === D.TRAHISON.id ? D.TRAHISON : D.EVENEMENTS.find((e) => e.id === id);
+  function tirerEvenement(S, rng) {
+    const ids = Object.keys(S.hommes);
+    const traitre = ids.find((h) => S.hommes[h].loyaute < 25);
+    if (traitre) { S.evenement = { id: D.TRAHISON.id, homme: traitre }; return; }
+    const poss = D.EVENEMENTS.filter((e) => e.rang <= S.rang && (!e.homme || ids.length) && e.id !== S.dernierEvt);
+    const e = poss[Math.floor(rng() * poss.length)];
+    S.evenement = { id: e.id, homme: e.homme ? ids[Math.floor(rng() * ids.length)] : null };
+    S.dernierEvt = e.id;
+  }
+  function texteEvt(S, txt) { const h = S.evenement && S.evenement.homme; return h ? txt.replaceAll('{h}', H[h].nom) : txt; }
+  function choisir(S, i, rng) {
+    if (!S.evenement || S.justice) return null;
+    const c = defEvt(S.evenement.id).choix[i];
+    if (!c) return null;
+    const reussi = c.p === undefined || rng() < c.p, e = reussi ? c.ok : c.ko;
+    immediat(S, e);
+    if (!reussi) instruire(S, Math.max(8, (e.chaleur || 0) * 0.7)); // une erreur laisse toujours une trace
+    if (e.mult) S.effets.push({ val: e.mult[0], fin: S.t + e.mult[1] });
+    const h = S.evenement.homme;
+    if (h && S.hommes[h]) {
+      if (e.loyaute) fidelite(S, h, e.loyaute);
+      if (e.depart) { delete S.hommes[h]; S.departs++; }
+    }
+    const texte = texteEvt(S, e.r);
+    noter(S, texte, reussi ? 'bon' : 'mauvais');
+    S.evenement = null; S.prochainEvt = S.t + 150 + rng() * 150;
+    return { reussi, texte };
+  }
+
+  // ---- Temps -------------------------------------------------------------
+  function tick(S, dt, rng) {
+    if (S.justice) return { descente: null, nouveaux: [] }; // le temps s'arrête au tribunal et en cellule
+    S.t += dt;
+    const rev = revenu(S), lav = debitBlanchi(S, rev);
+    gagner(S, rev * dt);
+    S.sale -= lav * dt; S.propre += lav * dt * (1 - commission(S));
+    S.chaleur += (cibleChaleur(S) - S.chaleur) * (1 - Math.exp(-dt / 120));
+    if (S.chaleur < 35) S.dossier = Math.max(0, S.dossier - dt / 480);
+    let descente = null;
+    if (S.chaleur >= 100) descente = rafle(S);
+    S.chaleur = Math.max(0, S.chaleur);
+    Object.values(S.hommes).forEach((h) => { if (h.loyaute > 20) h.loyaute = Math.max(20, h.loyaute - dt / 300); });
+    S.effets = S.effets.filter((e) => e.fin > S.t);
+    finirCoups(S, rng); finirPlacements(S, rng);
+    if (S.t >= S.prochainJackpot) {
+      S.prochainJackpot = S.t + 60;
+      const p = perk(S, 'jeu');
+      if (p && rng() < 0.2) { gagner(S, 15 * p * revenuBase(S)); noter(S, 'Jackpot : la maison ramasse la mise.', 'bon'); }
+    }
+    if (!S.evenement && S.t >= S.prochainEvt) tirerEvenement(S, rng);
+    const nouveaux = D.SUCCES.filter((s) => !S.succes[s.id] && s.test(S));
+    nouveaux.forEach((s) => { S.succes[s.id] = true; noter(S, `Succès : ${s.nom}.`, 'bon'); });
+    return { descente, nouveaux };
+  }
+  const heuresAbsence = (S) => EQ.absenceHeures + 4 * atout(S, 'insomnie');
+  const partAbsence = (S) => Math.min(1, EQ.absencePart + 0.05 * perk(S, 'contrebande') + 0.1 * atout(S, 'insomnie'));
+  // Pendant l'absence : gains réduits et plafonnés, jamais de descente.
+  function absence(S, dt, rng) {
+    if (S.justice) return null;
+    const eff = Math.min(dt, heuresAbsence(S) * 3600) * partAbsence(S);
+    const rev = revenuBase(S), lav = debitBlanchi(S, rev);
+    const sale = (rev - lav) * eff, propre = lav * eff * (1 - commission(S));
+    S.gagne += rev * eff; S.gagneTotal += rev * eff; S.sale += sale; S.propre += propre;
+    S.t += dt; S.chaleur = Math.min(90, S.chaleur, Math.max(cibleChaleur(S), S.chaleur * Math.exp(-dt / 120)));
+    S.effets = S.effets.filter((e) => e.fin > S.t);
+    // Un procès ne s'ouvre jamais pendant l'absence : le dossier s'arrête juste avant.
+    const d = S.dossier; finirCoups(S, rng); finirPlacements(S, rng);
+    if (S.justice) { S.justice = null; S.dossier = Math.max(d, 95); }
+    S.prochainEvt = Math.max(S.prochainEvt, S.t + 20); S.prochainJackpot = S.t + 60;
+    return { sale, propre, dt };
+  }
+
+  // ---- Héritage ----------------------------------------------------------
+  const GARDES = ['gagneTotal', 'rangMax', 'conquises', 'atouts', 'succes', 'clics', 'rafles', 'coupsReussis', 'departs', 'part', 'peines', 'cartons'];
+  const pointsHeritage = (S) => S.rang < EQ.rangHeritage ? 0 : Math.floor(5 * (1 + S.gagne / EQ.heritageSeuil) ** EQ.heritageExp);
+  const villesOuvertes = (S, gen) => D.VILLES.filter((v) => v.gen <= gen);
+  function passerLaMain(S, ville) {
+    const pts = pointsHeritage(S);
+    if (!pts || S.justice || !V[ville] || V[ville].gen > S.generation + 1) return null;
+    const N = nouveau();
+    GARDES.forEach((k) => { N[k] = S[k]; });
+    N.ville = ville; N.generation = S.generation + 1;
+    N.heritage = S.heritage + pts; N.heritageTotal = S.heritageTotal + pts;
+    appliquerCarnet(N);
+    noter(N, `Génération ${N.generation}. ${V[ville].nom}, ${V[ville].annee}. Tout est à refaire, sauf le nom.`, 'bon');
+    return N;
+  }
+  function amorcer(S) { if (S.rang > 0) S.sale = Math.max(S.sale, 20 * A[D.MILIEUX[S.rang - 1].id + 0].cout * prix(S)); }
+  function appliquerCarnet(S) { S.rang = Math.max(S.rang, atout(S, 'carnet')); amorcer(S); }
+  const coutAtout = (S, id) => T[id].cout * (atout(S, id) + 1);
+  function acheterAtout(S, id) {
+    if (atout(S, id) >= T[id].max || !payer(S, 'heritage', coutAtout(S, id))) return false;
+    S.atouts[id] = atout(S, id) + 1; return true;
+  }
+
+  // ---- Sauvegarde --------------------------------------------------------
+  const estObjet = (x) => x && typeof x === 'object' && !Array.isArray(x);
+  function charger(texte) {
+    let o; try { o = JSON.parse(texte); } catch { return null; }
+    if (!estObjet(o) || o.v !== 1) return null;
+    const S = nouveau();
+    for (const k of Object.keys(S)) {
+      if (k === 'evenement' || k === 'justice' || k === 'bonusPeine' || !(k in o)) continue;
+      const def = S[k], val = o[k];
+      if (typeof def === 'number') { if (Number.isFinite(val) && val >= 0) S[k] = val; }
+      else if (Array.isArray(def)) { if (Array.isArray(val)) S[k] = val; }
+      else if (typeof def === typeof val && estObjet(def) === !!estObjet(val)) S[k] = val;
+    }
+    // On écarte tout identifiant inconnu et toute valeur non numérique.
+    const nombres = (obj, connus) => Object.fromEntries(Object.entries(obj).filter(([id, n]) => connus[id] && Number.isFinite(n) && n >= 0));
+    S.affaires = nombres(S.affaires, A); S.amelio = nombres(S.amelio, A); S.facades = nombres(S.facades, F);
+    S.contacts = nombres(S.contacts, K); S.atouts = nombres(S.atouts, T); S.fermes = nombres(S.fermes, M); S.modes = nombres(S.modes, M);
+    for (const m of Object.keys(S.modes)) if (!MODES[S.modes[m]]) delete S.modes[m];
+    S.hommes = Object.fromEntries(Object.entries(S.hommes).filter(([id, h]) => H[id] && h && Number.isFinite(h.loyaute)));
+    S.coups = S.coups.filter((c) => c && C[c.id] && Number.isFinite(c.fin));
+    S.placements = S.placements.filter((p) => p && I[p.id] && Number.isFinite(p.mise) && p.mise >= 0 && Number.isFinite(p.fin));
+    S.effets = S.effets.filter((e) => e && Number.isFinite(e.val) && Number.isFinite(e.fin));
+    S.journal = S.journal.filter((j) => j && typeof j.texte === 'string').slice(0, 30);
+    S.conquises = [...new Set(S.conquises.filter((v) => V[v]))];
+    if (!V[S.ville]) S.ville = 'marseille';
+    S.rang = Math.min(8, Math.floor(S.rang)); S.part = Math.min(1, S.part);
+    S.choix = Object.fromEntries(Object.entries(S.choix).filter(([k, c]) => {
+      const [r, i] = k.split('-'), d = X.PALIERS[r] && X.PALIERS[r][i], opt = d && c && d.choix[c.i];
+      return opt && (c.ok === true || opt.ko);
+    }));
+    S.dossier = Math.min(100, S.dossier); S.chaleur = Math.min(100, S.chaleur);
+    if (['proces', 'cellule'].includes(o.justice)) S.justice = o.justice;
+    if ([0.5, 0.75].includes(o.peine)) S.peine = o.peine;
+    if (['allies', 'droit'].includes(o.bonusPeine)) S.bonusPeine = o.bonusPeine;
+    const e = o.evenement;
+    if (estObjet(e) && defEvt(e.id) && (!defEvt(e.id).homme || S.hommes[e.homme])) S.evenement = { id: e.id, homme: e.homme || null };
+    return S;
+  }
+
+  const Moteur = { EQ, MODES, AFFAIRES, FACADES, CONTACTS, CONTACT_MAX, AMELIO_MAX, D, X, mods, decisionsEnAttente, decider, instruire, coutNettoyer, nettoyer, moinsFidele, chanceProces, plaider, restes, purger, retour, V, M, H, C, T,
+    nouveau, charger, tick, absence, dealer, gainDeal, revenu, revenuBase, revenuAffaire, multEffets, multGlobal, niv, niveauMilieu, perk, mode, ferme,
+    prochainPalier, nomAffaire, capacite, commission, debitBlanchi, lotAffaire, lotFacade, acheterAffaire, acheterFacade,
+    coutAmelio, ameliorer, coutContact, corrompre, rangHomme, coutHomme, recruter, coutPrime, prime, coutRang, monter,
+    exposition, protection, cibleChaleur, coutEtouffer, etouffer, rafle, maxCoups, rangCoup, chanceCoup, gainCoup, lancerCoup, nomPlacement, placer,
+    defEvt, texteEvt, tirerEvenement, choisir, heuresAbsence, partAbsence, pointsHeritage, villesOuvertes, passerLaMain, appliquerCarnet, coutAtout, acheterAtout };
+  if (typeof module !== 'undefined' && module.exports) module.exports = Moteur;
+  else racine.Moteur = Moteur;
+})(typeof window !== 'undefined' ? window : globalThis);
