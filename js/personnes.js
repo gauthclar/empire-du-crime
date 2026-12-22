@@ -28,7 +28,7 @@
   };
 
   const FOURNISSEURS = [
-    { id: 'loyal', nom: 'homme de parole', texte: 'Sa confiance s\'use deux fois moins vite.', usure: 0.5, cadeau: 1, risque: 0.3 },
+    { id: 'loyal', nom: 'de parole', texte: 'Sa confiance s\'use deux fois moins vite.', usure: 0.5, cadeau: 1, risque: 0.3 },
     { id: 'gourmand', nom: 'amateur de belles choses', texte: 'Les cadeaux comptent moitié plus.', usure: 1, cadeau: 1.5, risque: 0.3 },
     { id: 'nerveux', nom: 'nerveux', texte: 'Le menacer est très risqué.', usure: 1, cadeau: 1, risque: 0.65 },
   ];

@@ -6,7 +6,7 @@
 <title>Empire du crime</title>
 <meta name="description" content="Un jeu de gestion : commence petit dealer, conquiers la ville, finis parrain. Ou en prison.">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%2311404f'/%3E%3Cpath d='M4 19h24v3H4zM9 19l2-10q5 3 10 0l2 10z' fill='%23f2b84b'/%3E%3C/svg%3E">
-<link rel="stylesheet" href="style.css?v=13">
+<link rel="stylesheet" href="style.css?v=14">
 </head>
 <body>
 <main id="jeu">
@@ -19,7 +19,11 @@
       <p id="debit"></p>
       <p id="propre"></p>
     </header>
+    <button id="b-heros" class="touche" type="button" hidden></button>
+    <button id="b-chien" class="touche" type="button" hidden></button>
+    <button id="b-rencontre" class="touche" type="button" hidden></button>
     <div id="flottants" aria-hidden="true"></div>
+    <div id="parole" hidden></div>
     <div id="appel" aria-live="polite"></div>
     <footer id="pied">
       <div class="jauges">
@@ -37,16 +41,23 @@
   </section>
 </main>
 <noscript>Ce jeu a besoin de JavaScript.</noscript>
-<script src="js/donnees.js?v=13"></script>
-<script src="js/decisions.js?v=13"></script>
-<script src="js/economie.js?v=13"></script>
-<script src="js/personnes.js?v=13"></script>
-<script src="js/territoire.js?v=13"></script>
-<script src="js/arsenal.js?v=13"></script>
-<script src="js/gestion.js?v=13"></script>
-<script src="js/moteur.js?v=13"></script>
-<script src="js/guide.js?v=13"></script>
-<script src="js/scene.js?v=13"></script>
-<script src="js/ui.js?v=13"></script>
+<script src="js/donnees.js?v=14"></script>
+<script src="js/decisions.js?v=14"></script>
+<script src="js/economie.js?v=14"></script>
+<script src="js/allures.js?v=14"></script>
+<script src="js/vie.js?v=14"></script>
+<script src="js/personnes.js?v=14"></script>
+<script src="js/territoire.js?v=14"></script>
+<script src="js/arsenal.js?v=14"></script>
+<script src="js/gestion.js?v=14"></script>
+<script src="js/moteur.js?v=14"></script>
+<script src="js/guide.js?v=14"></script>
+<script src="js/personnages.js?v=14"></script>
+<script src="js/decor.js?v=14"></script>
+<script src="js/images.js?v=14"></script>
+<script src="js/scene.js?v=14"></script>
+<script src="js/rue.js?v=14"></script>
+<script src="js/toi.js?v=14"></script>
+<script src="js/ui.js?v=14"></script>
 </body>
 </html>

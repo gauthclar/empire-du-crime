@@ -9,6 +9,7 @@
   const R = typeof module !== 'undefined' && module.exports ? require('./arsenal.js') : racine.Arsenal;
   const E = typeof module !== 'undefined' && module.exports ? require('./gestion.js') : racine.Gestion;
   const ECO = typeof module !== 'undefined' && module.exports ? require('./economie.js') : racine.Economie;
+  const W = typeof module !== 'undefined' && module.exports ? require('./vie.js') : racine.Vie;
 
   // ---- Équilibrage -------------------------------------------------------
   const EQ = {
@@ -51,7 +52,7 @@
       ville: 'marseille', generation: 1, choix: {}, bonusPeine: null, dossier: 0, nettoyages: 0, justice: null, peines: 0, ancienRang: 0, conquises: [], heritage: 0, heritageTotal: 0, atouts: {},
       succes: {}, journal: [], clics: 0, rafles: 0, coupsReussis: 0, departs: 0, placements: [], cartons: 0, aides: {}, aideCoupee: 0, ventes: {}, produits: {}, locaux: {}, negos: {}, fournisseurs: {},
       zones: G.zonesDepart(), clans: G.clansDepart(), troupes: 2, attaque: null, prochainRaid: 240, pretAttaque: 0, arsenal: {},
-      amenages: {}, chefs: {}, recrue: 0, offres: [], contrat: null, prochainesOffres: 0, contratsFaits: 0 };
+      amenages: {}, chefs: {}, recrue: 0, offres: [], contrat: null, prochainesOffres: 0, contratsFaits: 0, ...vie.neuf() };
   }
   function noter(S, texte, ton) {
     S.journal.unshift({ texte, ton: ton || '', t: S.t });
@@ -312,7 +313,7 @@
     return AFFAIRES.reduce((s, a) => s + (ferme(S, a.milieu) ? 0 : revenuAffaire(S, a)), 0) * multEffets(S);
   }
   function gainDeal(S) {
-    return (10 * multGlobal(S) + 0.04 * revenu(S)) * Math.sqrt(gainVente(S, quartiers(S)[0].id, vendu(S, quartiers(S)[0].id))) * mods(S).deal * (1 + 0.2 * perk(S, 'rue')) * 2 ** atout(S, 'poigne');
+    return (10 * multGlobal(S) + 0.04 * revenu(S)) * Math.sqrt(gainVente(S, quartiers(S)[0].id, vendu(S, quartiers(S)[0].id))) * mods(S).deal * (1 + 0.2 * perk(S, 'rue')) * 2 ** atout(S, 'poigne') * vie.style(S) * vie.elan(S);
   }
   function gagner(S, x) { S.sale += x; S.gagne += x; S.gagneTotal += x; }
   function dealer(S) { const g = gainDeal(S); gagner(S, g); S.clics++; return g; }
@@ -458,6 +459,7 @@
   const Z = G.creer({ payer, prix, ref, ECO, chauffer, instruire, noter, arsenal, gestion: () => gestion, ouvert });
   const gestion = E.creer({ revenuBase, payer, ref, noter, instruire, fidelite, gagner, territoire: Z, G, ouvert });
   const zonesRequises = (S) => G.BESOIN[S.rang + 1] || 0;
+  const vie = W.creer({ revenu, revenuBase, gainDeal, gagner, chauffer, instruire, noter, prix, fidelite, niv, mods });
 
   // ---- Coups -------------------------------------------------------------
   const maxCoups = (S) => 1 + atout(S, 'reseau');
@@ -556,7 +558,7 @@
     });
     S.effets = S.effets.filter((e) => e.fin > S.t);
     finirCoups(S, rng); finirPlacements(S, rng);
-    Z.passer(S, dt, rng); gestion.passer(S, dt, rng);
+    Z.passer(S, dt, rng); gestion.passer(S, dt, rng); vie.passer(S, dt, rng);
     if (S.t >= S.prochainJackpot) {
       S.prochainJackpot = S.t + 60;
       const p = perk(S, 'jeu');
@@ -586,11 +588,12 @@
     S.prochainEvt = Math.max(S.prochainEvt, S.t + 20); S.prochainJackpot = S.t + 60;
     if (S.contrat) S.contrat.fin += dt;
     S.attaque = null; S.prochainRaid = S.t + 120; // pas de guerre en ton absence
+    S.rencontre = null; S.prochaineRencontre = S.t + 30;
     return { sale, propre, dt };
   }
 
   // ---- Héritage ----------------------------------------------------------
-  const GARDES = ['gagneTotal', 'rangMax', 'conquises', 'atouts', 'succes', 'clics', 'rafles', 'coupsReussis', 'departs', 'part', 'peines', 'cartons', 'aides', 'aideCoupee'];
+  const GARDES = ['gagneTotal', 'rangMax', 'conquises', 'atouts', 'succes', 'clics', 'rafles', 'coupsReussis', 'departs', 'part', 'peines', 'cartons', 'aides', 'aideCoupee', 'look', 'chien', 'croises'];
   const pointsHeritage = (S) => S.rang < EQ.rangHeritage ? 0 : Math.floor(5 * (1 + S.gagne / EQ.heritageSeuil) ** EQ.heritageExp);
   const villesOuvertes = (S, gen) => D.VILLES.filter((v) => v.gen <= gen);
   function passerLaMain(S, ville) {
@@ -672,7 +675,7 @@
     if (['allies', 'droit'].includes(o.bonusPeine)) S.bonusPeine = o.bonusPeine;
     const e = o.evenement;
     if (estObjet(e) && defEvt(e.id) && (!defEvt(e.id).homme || S.hommes[e.homme])) S.evenement = { id: e.id, homme: e.homme || null };
-    gestion.valider(S, o);
+    gestion.valider(S, o); vie.valider(S, o);
     if (o.eco !== 2) convertir(S);
     return S;
   }
@@ -681,7 +684,7 @@
     nouveau, charger, tick, absence, dealer, gainDeal, revenu, revenuBase, revenuAffaire, multEffets, multGlobal, niv, niveauMilieu, perk, mode, ferme,
     prochainPalier, nomAffaire, capacite, commission, debitBlanchi, lotAffaire, lotFacade, acheterAffaire, acheterFacade,
     coutAmelio, ameliorer, coutContact, corrompre, rangHomme, coutHomme, recruter, coutPrime, prime, coutRang, monter,
-    exposition, protection, cibleChaleur, coutEtouffer, etouffer, rafle, maxCoups, rangCoup, chanceCoup, gainCoup, lancerCoup, gainAffaire, gainFacade, gainAmelio, attentePour, nomFacade, nomPlacement, placer, P, Q, N, F, G, Z, R, arsenal, E, gestion, OUVERTURES, ouvert, epreuves, zonesRequises, gainVente, effetFournisseur, fournisseur, coupe, coutFournisseur, gererFournisseur, MARGE_MAX, limiteFacade, patronAttend, patron, coutNego, effetNego, negocier, nomProduit, nomQuartier, quartiers, vendu, clients, gainQuartier, effetMarche, vendDur, connait, coutProduit, debloquerProduit, vendre,
+    exposition, protection, cibleChaleur, coutEtouffer, etouffer, rafle, maxCoups, rangCoup, chanceCoup, gainCoup, lancerCoup, gainAffaire, gainFacade, gainAmelio, attentePour, nomFacade, nomPlacement, placer, P, Q, N, F, G, Z, R, arsenal, E, gestion, vie, OUVERTURES, ouvert, epreuves, zonesRequises, gainVente, effetFournisseur, fournisseur, coupe, coutFournisseur, gererFournisseur, MARGE_MAX, limiteFacade, patronAttend, patron, coutNego, effetNego, negocier, nomProduit, nomQuartier, quartiers, vendu, clients, gainQuartier, effetMarche, vendDur, connait, coutProduit, debloquerProduit, vendre,
     defEvt, texteEvt, tirerEvenement, choisir, heuresAbsence, partAbsence, pointsHeritage, villesOuvertes, passerLaMain, appliquerCarnet, coutAtout, acheterAtout };
   if (typeof module !== 'undefined' && module.exports) module.exports = Moteur;
   else racine.Moteur = Moteur;

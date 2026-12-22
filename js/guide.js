@@ -12,6 +12,7 @@
     { id: 'deal', cible: 'deal', texte: 'Tu commences avec un sachet d\'herbe et un coin de rue. Clique sur « Dealer » pour vendre.', fait: (S) => S.sale >= 100 || !rien(S.affaires) },
     { id: 'guetteur', onglet: 'affaires', cible: 'rue0', texte: 'Tu ne peux pas être partout. Achète ta première affaire : elle vend à ta place, tout le temps. C\'est elle qui te fera grandir, pas tes clics.', fait: (S) => M.niv(S, 'rue0') >= 1 },
     { id: 'lecon-chaleur', lire: true, cible: 'j-chaleur', texte: 'Nouvelle jauge : la chaleur. C\'est l\'attention de la police. Plus tes affaires grossissent, plus elle monte. À 100, c\'est la descente : tu perds de l\'argent et des affaires ferment deux minutes.', quand: (S) => M.niv(S, 'rue0') >= 5, fait: appris(1) },
+    { id: 'toi', cible: 'b-heros', texte: 'C\'est toi, dans la rue. Touche ton personnage : il peut se faire discret, saluer le quartier ou compter la caisse. Et si quelqu\'un s\'arrête à côté de toi, touche-le aussi. L\'ignorer ne coûte rien.', quand: (S) => M.niv(S, 'rue0') >= 5 || S.rangMax > 0, fait: (S) => !rien(S.gestes) || S.croises > 0 || !!S.look.vu },
     { id: 'palier', onglet: 'affaires', cible: 'rue0', texte: 'Monte ta première affaire au niveau 10 : chaque palier ajoute 25 % à son revenu.', fait: (S) => M.niv(S, 'rue0') >= 10 || S.rang > 0 },
     { id: 'lecon-propre', lire: true, onglet: 'facades', cible: 'laverie', texte: 'Ton argent est sale : dépense-le au grand jour et on te demandera d\'où il vient. Un commerce le fait passer pour sa recette. Il garde une commission et te rend de l\'argent propre, le seul qui paie les grades, les améliorations et les gens importants.', fait: appris(1) },
     { id: 'laverie', onglet: 'facades', cible: 'laverie', texte: 'Trouve de quoi blanchir. Le patron de la laverie ne veut pas vendre : lis son caractère, puis choisis comment le convaincre.', fait: (S) => !rien(S.facades) },
@@ -68,17 +69,19 @@
   }
   function ongletVisible(S, id) {
     if (M.OUVERTURES.some((o) => o.id === id)) return M.ouvert(S, id);
+    if (id === 'toi' && S.look.vu) return true;
     if (id === 'police') return S.dossier > 0 || S.rangMax >= 2 || S.chaleur >= 40;
     if (Math.max(S.rang, S.rangMax) >= 1 || S.peines > 0 || S.generation > 1) return true;
     if (id === 'affaires') return visible(S, 'affaires');
     if (id === 'facades') return M.niv(S, 'rue0') >= 10 || !rien(S.facades);
     if (id === 'produits') return !rien(S.produits) || !rien(S.facades) && (!rien(S.amelio) || M.niv(S, 'rue0') >= 25);
-    return !rien(S.affaires); // carnet
+    return id !== 'toi' && !rien(S.affaires); // carnet
   }
 
   // [titre, texte], ou [titre, système, texte] si le sujet n'existe qu'une fois ouvert.
   const RESUME = [
     ['Un bouton est grisé ?', 'Touche-le : il dit ce qu\'il te manque, et dans combien de temps tu l\'auras.'],
+    ['Ton personnage', 'Touche-le dans la rue : chaque geste dit ce qu\'il change. Ceux qui s\'arrêtent à côté de lui ont quelque chose à proposer. Les boutiques et tes lieutenants se touchent aussi, et le trottoir te fait marcher.'],
     ['Argent sale', 'Tes affaires en rapportent en continu. Il achète des affaires et des commerces.'],
     ['Argent propre', 'Il sort de l\'onglet Blanchiment. Il paie les grades, les améliorations, les lieutenants et la police.'],
     ['Marchandise', 'Un produit par quartier. Les drogues dures rapportent là où on en veut, font fuir les autres clients et attirent la police.'],
