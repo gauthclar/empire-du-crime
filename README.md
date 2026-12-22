@@ -10,9 +10,11 @@ La partie est enregistrée dans le navigateur (code d'export dans l'onglet Carne
 ## Principe
 
 - 9 grades, 8 milieux, 24 affaires. Chaque grade ouvre un milieu et impose deux ou trois décisions durables.
+- Au début, un seul bouton. Chaque élément apparaît quand il sert, avec son explication ; chaque grade ouvre une ou deux nouveautés et demande d'avoir pris en main les précédentes.
 - La marchandise se choisit quartier par quartier : le dur se vend cher, mais fait fuir une partie des clients et attire la police.
 - Les armes et les véhicules servent à la guerre, aux coups et à la contrebande.
 - La carte compte 12 zones et trois clans rivaux : achat, guerre, trêves, alliances. Il faut toute la ville pour devenir parrain.
+- Chaque zone s'aménage et se confie à un lieutenant ; les commerces dépendent de qui tient leur zone ; les clans proposent des contrats.
 - L'argent sale achète les affaires ; l'argent propre, blanchi par les façades, achète tout le reste.
 - Chaque commerce appartient à un patron qu'il faut convaincre (cadeau, offre, corruption, menace), et chaque produit à un fournisseur à entretenir.
 - Pour blanchir : des commerces (sûrs, en continu) ou des placements (rap, boxe, cinéma...), plus risqués et plus rentables.
@@ -25,6 +27,7 @@ La partie est enregistrée dans le navigateur (code d'export dans l'onglet Carne
 
 - `js/donnees.js`, `js/decisions.js` : tout le contenu (textes, villes, évènements, décisions).
 - `js/territoire.js` : la carte, les clans, la guerre et la diplomatie.
+- `js/gestion.js` : aménagements, lieutenants en poste, commerces par zone, contrats.
 - `js/arsenal.js` : armes et véhicules.
 - `js/personnes.js` : patrons et fournisseurs, leurs caractères et leurs répliques.
 - `js/moteur.js` : les règles, sans affichage. Les réglages d'équilibrage sont dans `EQ`.

@@ -31,6 +31,13 @@ function jouer(S) {
     const cible = [...S.zones.keys()].filter((i) => !M.Z.empeche(S, i)).sort((a, b) => M.Z.chance(S, b) - M.Z.chance(S, a))[0];
     if (cible !== undefined && M.Z.chance(S, cible) > 0.75) { const r = M.Z.attaquer(S, cible, rng); if (r) guerres[r.reussi ? 0 : 1]++; }
   }
+  const E = M.gestion;
+  if (S.rang >= 2 && !S.coups.length) M.lancerCoup(S, 'recette');
+  if (S.rang === 3 && M.arsenal.armes(S) < 10) M.arsenal.acheter(S, 'fusils', 2);
+  for (let i = 0; i < 12; i++) if (S.rang >= 4 && S.zones[i].o === 'moi' && (!S.amenages[i] || S.amenages[i].n < 3)) { const t = S.amenages[i] ? S.amenages[i].t : (M.E.AMENAGEMENTS.find((m) => m.aime.includes(E.type(i))) || { id: 'vente' }).id;
+    if (E.coutAmenager(S, S.amenages[i] ? S.amenages[i].n : 0) < S.propre * 0.6) E.amenager(S, i, t); }
+  if (!S.contrat && S.offres.length) E.accepter(S, 0);
+  if (S.rang >= 4) E.libres(S).slice(1).forEach((h) => { const i = S.zones.findIndex((z, k) => z.o === 'moi' && S.amenages[k] && !E.chef(S, k)); if (i >= 0) E.nommer(S, h, i); });
   if (S.attaque && M.Z.chanceTenir(S) < 0.6) M.Z.deplacer(S, S.attaque.zone, 5);
   for (const id of ['anciens', 'dockers']) if (S.rang >= 2 && !M.Z.refusDiplo(S, id, 'cadeau') && S.clans[id].rel < 95 && M.Z.coutDiplo(S, 'cadeau') < S.sale * 0.4) { M.Z.negocierClan(S, id, 'cadeau'); break; }
   for (const id of ['anciens', 'dockers']) { M.Z.negocierClan(S, id, 'alliance'); M.Z.negocierClan(S, id, 'absorber'); }
@@ -61,7 +68,7 @@ for (let g = 1; g <= GEN; g++) {
     if (S.t < debut + 600) for (let i = 0; i < 6; i++) M.dealer(S);
     M.tick(S, 2, rng); jouer(S);
     if (S.justice) { const l = M.plaider(S, 'avocat', rng).libre; console.log(`  proces a ${(S.t / 60).toFixed(0)} min : ${l ? 'relaxe' : 'prison'}`); if (!l) { const t = S.t; S = M.purger(S, 'allies', rng); S.t = debut = t; S.prochainEvt = t + 90; S.prochainJackpot = t + 60; r = S.rang; } }
-    if (S.rang !== r) { r = S.rang; console.log(`  rang ${r} a ${(S.t / 60).toFixed(1)} min, zones ${M.Z.miennes(S)}, armee ${Math.round(M.Z.effectif(S))}, guerres ${guerres}, revenu ${M.revenu(S).toExponential(1)}, rafles ${S.rafles}, chaleur ${S.chaleur.toFixed(0)}, heritage ${M.pointsHeritage(S)}`); }
+    if (S.rang !== r) { r = S.rang; console.log(`  rang ${r} a ${(S.t / 60).toFixed(1)} min, zones ${M.Z.miennes(S)}, contrats ${S.contratsFaits}, armee ${Math.round(M.Z.effectif(S))}, guerres ${guerres}, revenu ${M.revenu(S).toExponential(1)}, rafles ${S.rafles}, chaleur ${S.chaleur.toFixed(0)}, heritage ${M.pointsHeritage(S)}`); }
   }
   const N = M.passerLaMain(S, ORDRE[g] || 'marseille'); if (!N) { console.log('  bloque au rang', S.rang); break; }
   S = N; debut = 0; for (const a of ['nom', 'poigne', 'comptable', 'silence']) M.acheterAtout(S, a);

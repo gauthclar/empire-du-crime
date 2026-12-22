@@ -85,7 +85,7 @@ test('menacer : gratuit, mais un raté braque le patron et laisse des traces', (
 });
 
 test('fournisseurs : la confiance paie, s\'use sans jamais couper seule, et se perd par la force', () => {
-  const S = riche(1); S.fournisseurs = {}; const base = M.effetMarche(S, 'gain');
+  const S = riche(4); S.fournisseurs = {}; const base = M.effetMarche(S, 'gain');
   M.gererFournisseur(S, 'herbe', 'cadeau', oui); assert.ok(M.effetMarche(S, 'gain') > base);
   assert.ok(M.gererFournisseur(S, 'herbe', 'negocier', oui).reussi); assert.equal(M.gererFournisseur(S, 'herbe', 'negocier', oui), null, 'il faut attendre');
   for (let i = 0; i < 400; i++) M.tick(S, 60, () => 0.5); assert.equal(S.fournisseurs.herbe.rel, 35); assert.ok(!M.coupe(S, 'herbe'));
@@ -100,7 +100,8 @@ test('une sauvegarde d\'avant les patrons garde ses commerces', () => {
 
 test('la promotion attend que toutes les décisions soient prises', () => {
   const S = riche(0);
-  assert.ok(M.monter(S)); assert.equal(M.decisionsEnAttente(S).length, 3);
+  assert.equal(M.monter(S), false, 'étape pas encore prise en main'); S.affaires.rue0 = 25; S.facades.laverie = 1;
+  assert.ok(M.monter(S)); assert.equal(M.decisionsEnAttente(S).length, 3); S.produits.shit = 1; S.affaires.rue1 = S.affaires.rue2 = 25;
   assert.equal(M.monter(S), false);
   toutDecider(S); assert.equal(M.monter(S), false, 'il manque une zone'); M.Z.donner(S, 2); assert.ok(M.monter(S)); assert.equal(S.rang, 2);
 });

@@ -2,7 +2,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const M = require('../js/moteur.js'), { G, Z } = M;
 const oui = () => 0, non = () => 0.999;
-const base = (rang = 2) => { const S = M.nouveau(); S.rang = rang; S.sale = 1e15; S.affaires.rue0 = 10; S.t = 1000; return S; };
+const base = (rang = 3) => { const S = M.nouveau(); S.rang = rang; S.sale = 1e15; S.affaires.rue0 = 10; S.t = 1000; return S; };
 
 test('chaque ville a une carte jouable : zones non vides, voisinage réciproque, tout est accessible', () => {
   M.D.VILLES.forEach((v) => {

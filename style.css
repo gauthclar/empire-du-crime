@@ -142,6 +142,10 @@ textarea { width: 100%; max-width: 46rem; height: 5rem; padding: .6rem; backgrou
 .legende i, .pastille { display: inline-block; width: .85rem; height: .85rem; margin-right: .45rem; border-radius: 3px; vertical-align: -1px; }
 .fiche { max-width: 46rem; padding: 1rem 1.1rem; background: var(--carte); border-radius: 12px; }
 .fiche .actions, .gauche { justify-content: start; margin-top: .8rem; }
+.debut { max-width: 34rem; font-size: 1.1rem; }
+.epreuves { margin: .5rem 0; padding: 0; list-style: none; }
+.epreuves .fait { color: var(--doux); }
+.sous { margin: 1.1rem 0 .15rem; font-size: 1rem; }
 .alerte { max-width: 46rem; margin-bottom: 1rem; padding: .7rem .9rem; border-left: 5px solid #e0452c; background: var(--carte); }
 
 #bulle { position: fixed; z-index: 10; left: 0; top: 0; width: max-content; max-width: min(21rem, calc(100vw - 16px)); padding: .6rem .8rem; border-radius: 8px; background: var(--ombre); color: var(--titre); font-size: .925rem; line-height: 1.4; white-space: pre-line; pointer-events: none; box-shadow: 0 6px 22px rgb(0 0 0 / .4); border: 1px solid color-mix(in srgb, var(--titre) 25%, transparent); }

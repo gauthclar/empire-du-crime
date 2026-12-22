@@ -7,13 +7,14 @@
   const N = typeof module !== 'undefined' && module.exports ? require('./personnes.js') : racine.Personnes;
   const G = typeof module !== 'undefined' && module.exports ? require('./territoire.js') : racine.Territoire;
   const R = typeof module !== 'undefined' && module.exports ? require('./arsenal.js') : racine.Arsenal;
+  const E = typeof module !== 'undefined' && module.exports ? require('./gestion.js') : racine.Gestion;
 
   // ---- Équilibrage -------------------------------------------------------
   const EQ = {
     coutBase: 10, coutRatio: 5.6, revBase: 0.6, revRatio: 4.3,
     croissance: 1.13, croissanceFacade: 1.15,
     paliers: [10, 25, 50, 100, 150, 200, 300, 400, 500, 600, 700, 800, 900, 1000],
-    rangFacteur: 6, commission: 0.35, perteRafle: 0.3,
+    rangFacteur: 14, commission: 0.35, perteRafle: 0.3,
     absenceHeures: 8, absencePart: 0.5,
     heritageSeuil: 1e12, heritageExp: 0.16, heritageBonus: 0.04, rangHeritage: 5,
   };
@@ -43,7 +44,8 @@
       effets: [], fermes: {}, evenement: null, prochainEvt: 90, prochainJackpot: 60,
       ville: 'marseille', generation: 1, choix: {}, bonusPeine: null, dossier: 0, nettoyages: 0, justice: null, peines: 0, ancienRang: 0, conquises: [], heritage: 0, heritageTotal: 0, atouts: {},
       succes: {}, journal: [], clics: 0, rafles: 0, coupsReussis: 0, departs: 0, placements: [], cartons: 0, aides: {}, aideCoupee: 0, ventes: {}, produits: {}, locaux: {}, negos: {}, fournisseurs: {},
-      zones: G.zonesDepart(), clans: G.clansDepart(), troupes: 2, attaque: null, prochainRaid: 240, pretAttaque: 0, arsenal: {} };
+      zones: G.zonesDepart(), clans: G.clansDepart(), troupes: 2, attaque: null, prochainRaid: 240, pretAttaque: 0, arsenal: {},
+      amenages: {}, chefs: {}, recrue: 0, offres: [], contrat: null, prochainesOffres: 0, contratsFaits: 0 };
   }
   function noter(S, texte, ton) {
     S.journal.unshift({ texte, ton: ton || '', t: S.t });
@@ -276,7 +278,7 @@
   // ---- Revenus -----------------------------------------------------------
   function multGlobal(S) {
     return (1 + EQ.heritageBonus * S.heritageTotal) * (1 + 0.25 * atout(S, 'nom')) *
-      (1 + 0.02 * Object.keys(S.succes).length) * (1 + 0.03 * perk(S, 'cyber')) * 1.5 ** S.conquises.length * mods(S).tout * retour(S) * Z.multiplicateur(S);
+      (1 + 0.02 * Object.keys(S.succes).length) * (1 + 0.03 * perk(S, 'cyber')) * 1.5 ** S.conquises.length * mods(S).tout * retour(S) * Z.multiplicateur(S) * (1 + gestion.total(S, 'vente'));
   }
   const prix = (S) => V[S.ville].prix;
   function multHomme(S, m) {
@@ -304,7 +306,7 @@
 
   // ---- Blanchiment -------------------------------------------------------
   function capacite(S) {
-    return FACADES.reduce((s, f) => { const n = S.facades[f.id] || 0; return s + n * f.cap * 2 ** nbPaliers(n); }, 0) *
+    return FACADES.reduce((s, f) => { const n = S.facades[f.id] || 0; return s + n * f.cap * 2 ** nbPaliers(n) * gestion.lieu(S, f.id); }, 0) * (1 + gestion.total(S, 'caisse')) *
       (1 + 0.1 * perk(S, 'nuit')) * mods(S).cap * multGlobal(S);
   }
   const commission = (S) => Math.max(0.05, EQ.commission + mods(S).com / 100 - 0.01 * Math.min(15, perk(S, 'cols')) - 0.03 * atout(S, 'comptable'));
@@ -376,8 +378,33 @@
     S.hommes[id].loyaute = Math.min(100, S.hommes[id].loyaute + 10); return true;
   }
   const coutRang = (S) => S.rang >= 8 ? Infinity : prix(S) * EQ.rangFacteur * EQ.coutBase * EQ.coutRatio ** ((S.rang + 1) * 3);
+  // ---- Progression : chaque grade ouvre peu de choses, et demande d'avoir pris en main celles du grade précédent.
+  const OUVERTURES = [
+    { id: 'decisions', rang: 1, nom: 'les décisions' }, { id: 'carte', rang: 1, nom: 'la carte de la ville' },
+    { id: 'equipe', rang: 2, nom: 'les coups et les lieutenants' }, { id: 'placements', rang: 2, nom: 'les placements (rap, boxe...)' },
+    { id: 'clans', rang: 3, nom: 'la guerre et la diplomatie avec les clans' }, { id: 'arsenal', rang: 3, nom: 'l\'arsenal' },
+    { id: 'zones', rang: 4, nom: 'l\'aménagement des zones et leurs responsables' }, { id: 'fournisseurs', rang: 4, nom: 'la gestion des fournisseurs' },
+    { id: 'contrats', rang: 5, nom: 'les contrats' }, { id: 'dynastie', rang: 5, nom: 'la dynastie' },
+  ];
+  // rangMax : ce qu'on a appris reste acquis après la prison ou chez l'héritier.
+  const ouvert = (S, id) => Math.max(S.rang, S.rangMax) >= OUVERTURES.find((o) => o.id === id).rang;
+  const EPREUVES = [
+    [{ texte: 'Première affaire au niveau 25', onglet: 'affaires', etat: (S) => [niv(S, 'rue0'), 25] }, { texte: 'Un commerce pour blanchir', onglet: 'facades', etat: (S) => [Object.keys(S.facades).length, 1] }],
+    [{ texte: 'Les trois affaires de la rue au niveau 25', onglet: 'affaires', etat: (S) => [['rue0', 'rue1', 'rue2'].filter((id) => niv(S, id) >= 25).length, 3] }, { texte: 'Une deuxième marchandise', onglet: 'produits', etat: (S) => [Object.keys(S.produits).length, 1] }],
+    [{ texte: 'Un lieutenant recruté', onglet: 'equipe', etat: (S) => [Object.keys(S.hommes).length, 1] }, { texte: 'Un coup réussi', onglet: 'equipe', etat: (S) => [S.coupsReussis, 1] }],
+    [{ texte: 'Dix armes', onglet: 'arsenal', etat: (S) => [arsenal.armes(S), 10] }],
+    [{ texte: 'Deux zones aménagées', onglet: 'carte', etat: (S) => [Object.keys(S.amenages).filter((i) => S.zones[i].o === 'moi').length, 2] }, { texte: 'Un lieutenant responsable d\'une zone', onglet: 'carte', etat: (S) => [Object.keys(S.hommes).filter((h) => gestion.poste(S, h) >= 0).length, 1] }],
+    [{ texte: 'Un contrat rempli', onglet: 'equipe', etat: (S) => [S.contratsFaits, 1] }],
+  ];
+  // Tout ce qu'il faut avant de pouvoir payer le grade suivant.
+  function epreuves(S) {
+    const l = S.rang < S.rangMax ? [] : (EPREUVES[S.rang] || []).map((e) => ({ texte: e.texte, onglet: e.onglet, a: e.etat(S)[0], sur: e.etat(S)[1] }));
+    const n = zonesRequises(S), d = decisionsEnAttente(S).length;
+    if (S.rang >= 1) l.unshift({ texte: 'Décisions de ton grade', onglet: 'decisions', a: d ? 0 : 1, sur: 1 }, { texte: `${n} zones contrôlées`, onglet: 'carte', a: Z.controlees(S), sur: n });
+    return l.map((e) => ({ ...e, ok: e.a >= e.sur }));
+  }
   function monter(S) {
-    if (S.rang >= 8 || S.justice || decisionsEnAttente(S).length || Z.controlees(S) < zonesRequises(S) || !payer(S, 'propre', coutRang(S))) return false;
+    if (S.rang >= 8 || S.justice || epreuves(S).some((e) => !e.ok) || !payer(S, 'propre', coutRang(S))) return false;
     S.rang++; S.rangMax = Math.max(S.rangMax, S.rang);
     noter(S, `Te voilà ${D.RANGS[S.rang].nom.toLowerCase()}.`, 'bon');
     if (S.rang === 8 && !S.conquises.includes(S.ville)) {
@@ -392,7 +419,7 @@
     return M[m].expo * effetProduit(S, m, 'expo') * mode(S, m).expo * V[S.ville].expo * mods(S).expo * (1 - 0.02 * Math.min(25, perk(S, 'faux'))) * (1 - 0.08 * atout(S, 'silence'));
   }
   const protection = (S) => CONTACTS.reduce((s, c) => s + 1.5 * (S.contacts[c.id] || 0), 0);
-  const cibleChaleur = (S) => Math.max(0, D.MILIEUX.reduce((s, m) => s + exposition(S, m.id), 0) - protection(S));
+  const cibleChaleur = (S) => Math.max(0, D.MILIEUX.reduce((s, m) => s + exposition(S, m.id), 0) - protection(S) - 100 * gestion.total(S, 'planque'));
   function chauffer(S, x) { S.chaleur = Math.max(0, Math.min(100, S.chaleur + x)); }
   const coutEtouffer = (S) => 150 * revenuBase(S) * 0.4 + 20;
   function etouffer(S) {
@@ -410,7 +437,8 @@
 
   // ---- Territoire --------------------------------------------------------
   const arsenal = R.creer({ revenuBase, payer, prix, effectif: (S) => Z.effectif(S), indiceVille: (S) => D.VILLES.findIndex((v) => v.id === S.ville) });
-  const Z = G.creer({ revenuBase, payer, prix, chauffer, instruire, noter, arsenal });
+  const Z = G.creer({ revenuBase, payer, prix, chauffer, instruire, noter, arsenal, gestion: () => gestion, ouvert });
+  const gestion = E.creer({ revenuBase, payer, prix, noter, instruire, fidelite, gagner, territoire: Z, G, ouvert, coutRang });
   const zonesRequises = (S) => G.BESOIN[S.rang + 1] || 0;
 
   // ---- Coups -------------------------------------------------------------
@@ -505,18 +533,20 @@
     S.chaleur = Math.max(0, S.chaleur);
     Object.values(S.hommes).forEach((h) => { if (h.loyaute > 20) h.loyaute = Math.max(20, h.loyaute - dt / 300); });
     // La confiance d'un fournisseur s'use jusqu'à 35 : l'oubli coûte, mais ne coupe jamais les livraisons.
-    D.PRODUITS.filter((p) => connait(S, p.id)).forEach((p) => {
+    if (ouvert(S, 'fournisseurs')) D.PRODUITS.filter((p) => connait(S, p.id)).forEach((p) => {
       const f = S.fournisseurs[p.id] || (S.fournisseurs[p.id] = { rel: REL, marge: 0, no: 0, pret: 0 });
       if (f.rel > 35) f.rel = Math.max(35, f.rel - dt / 240 * fournisseur(S, p.id).type.usure);
     });
     S.effets = S.effets.filter((e) => e.fin > S.t);
     finirCoups(S, rng); finirPlacements(S, rng);
-    Z.passer(S, dt, rng);
+    Z.passer(S, dt, rng); gestion.passer(S, dt, rng);
     if (S.t >= S.prochainJackpot) {
       S.prochainJackpot = S.t + 60;
       const p = perk(S, 'jeu');
       if (p && rng() < 0.2) { gagner(S, 15 * p * revenuBase(S)); noter(S, 'Jackpot : la maison ramasse la mise.', 'bon'); }
     }
+    // Personne n'appelle un inconnu : pas d'évènement avant le premier commerce.
+    if (!Object.keys(S.facades).length && S.rangMax < 1 && S.t >= S.prochainEvt - 60) S.prochainEvt = S.t + 60;
     if (!S.evenement && S.t >= S.prochainEvt) tirerEvenement(S, rng);
     const nouveaux = D.SUCCES.filter((s) => !S.succes[s.id] && s.test(S));
     nouveaux.forEach((s) => { S.succes[s.id] = true; noter(S, `Succès : ${s.nom}.`, 'bon'); });
@@ -537,6 +567,7 @@
     const d = S.dossier; finirCoups(S, rng); finirPlacements(S, rng);
     if (S.justice) { S.justice = null; S.dossier = Math.max(d, 95); }
     S.prochainEvt = Math.max(S.prochainEvt, S.t + 20); S.prochainJackpot = S.t + 60;
+    if (S.contrat) S.contrat.fin += dt;
     S.attaque = null; S.prochainRaid = S.t + 120; // pas de guerre en ton absence
     return { sale, propre, dt };
   }
@@ -615,6 +646,7 @@
     if (['allies', 'droit'].includes(o.bonusPeine)) S.bonusPeine = o.bonusPeine;
     const e = o.evenement;
     if (estObjet(e) && defEvt(e.id) && (!defEvt(e.id).homme || S.hommes[e.homme])) S.evenement = { id: e.id, homme: e.homme || null };
+    gestion.valider(S, o);
     return S;
   }
 
@@ -622,7 +654,7 @@
     nouveau, charger, tick, absence, dealer, gainDeal, revenu, revenuBase, revenuAffaire, multEffets, multGlobal, niv, niveauMilieu, perk, mode, ferme,
     prochainPalier, nomAffaire, capacite, commission, debitBlanchi, lotAffaire, lotFacade, acheterAffaire, acheterFacade,
     coutAmelio, ameliorer, coutContact, corrompre, rangHomme, coutHomme, recruter, coutPrime, prime, coutRang, monter,
-    exposition, protection, cibleChaleur, coutEtouffer, etouffer, rafle, maxCoups, rangCoup, chanceCoup, gainCoup, lancerCoup, gainAffaire, gainFacade, gainAmelio, attentePour, nomFacade, nomPlacement, placer, P, Q, N, F, G, Z, R, arsenal, zonesRequises, gainVente, effetFournisseur, fournisseur, coupe, coutFournisseur, gererFournisseur, MARGE_MAX, limiteFacade, patronAttend, patron, coutNego, effetNego, negocier, nomProduit, nomQuartier, quartiers, vendu, clients, gainQuartier, effetMarche, vendDur, connait, coutProduit, debloquerProduit, vendre,
+    exposition, protection, cibleChaleur, coutEtouffer, etouffer, rafle, maxCoups, rangCoup, chanceCoup, gainCoup, lancerCoup, gainAffaire, gainFacade, gainAmelio, attentePour, nomFacade, nomPlacement, placer, P, Q, N, F, G, Z, R, arsenal, E, gestion, OUVERTURES, ouvert, epreuves, zonesRequises, gainVente, effetFournisseur, fournisseur, coupe, coutFournisseur, gererFournisseur, MARGE_MAX, limiteFacade, patronAttend, patron, coutNego, effetNego, negocier, nomProduit, nomQuartier, quartiers, vendu, clients, gainQuartier, effetMarche, vendDur, connait, coutProduit, debloquerProduit, vendre,
     defEvt, texteEvt, tirerEvenement, choisir, heuresAbsence, partAbsence, pointsHeritage, villesOuvertes, passerLaMain, appliquerCarnet, coutAtout, acheterAtout };
   if (typeof module !== 'undefined' && module.exports) module.exports = Moteur;
   else racine.Moteur = Moteur;

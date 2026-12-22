@@ -65,7 +65,7 @@
   const clansDepart = () => Object.fromEntries(CLANS.map((c) => [c.id, { rel: c.rel, treve: 0, allie: 0, pret: 0 }]));
   const estClan = (id) => CLANS.some((c) => c.id === id);
 
-  function creer({ revenuBase, payer, prix, chauffer, instruire, noter, arsenal }) {
+  function creer({ revenuBase, payer, prix, chauffer, instruire, noter, arsenal, gestion, ouvert }) {
     const clan = (id) => CLANS.find((c) => c.id === id);
     const miennes = (S) => S.zones.filter((z) => z.o === 'moi').length;
     const allie = (S) => CLANS.find((c) => S.clans[c.id].allie && S.zones.some((z) => z.o === c.id));
@@ -85,13 +85,14 @@
     function engager(S, n) { if (S.justice || !(n > 0) || !payer(S, 'sale', coutHommes(S, n))) return false; S.troupes += n; return true; }
 
     const renfortAllie = (S, i) => { const a = allie(S); return a && voisin(S, i, a.id) ? 0.25 * S.zones.reduce((s, z) => s + (z.o === a.id ? z.f : 0), 0) : 0; };
-    const force = (S, i) => S.troupes * arsenal.puissance(S) * (1 + 0.05 * Object.keys(S.hommes).length) + renfortAllie(S, i);
+    const force = (S, i) => S.troupes * arsenal.puissance(S) * (1 + 0.08 * gestion().libres(S).length) + renfortAllie(S, i);
     const proba = (a, d) => a * a / (a * a + (1.1 * d) ** 2 || 1);
     const chance = (S, i) => proba(force(S, i), S.zones[i].f);
     function empeche(S, i) {
       const o = S.zones[i].o;
       if (o === 'moi') return 'Cette zone est déjà à toi.';
       if (!aPortee(S, i)) return 'Trop loin : il faut tenir une zone voisine.';
+      if (o && !ouvert(S, 'clans')) return 'Ce clan est trop fort pour toi. Occupe-toi des zones libres, la guerre s\'ouvre au grade de caïd.';
       if (o && S.clans[o].allie) return 'C\'est ton allié. Romps d\'abord l\'alliance.';
       if (o && enTreve(S, o)) return 'Une trêve est en cours avec ce clan.';
       return '';
@@ -155,7 +156,7 @@
       if (S.attaque && S.attaque.fin <= S.t) subir(S, rng);
       if (S.t < S.prochainRaid) return;
       S.prochainRaid = S.t + 150 + rng() * 150;
-      if (S.attaque || S.rang < 1) return;
+      if (S.attaque || S.rang < 3) return;
       const c = CLANS[Math.min(2, Math.floor(rng() * 3))], e = S.clans[c.id];
       if (e.allie || !zonesDe(S, c.id)) return;
       const cibles = S.zones.map((z, i) => i).filter((i) => S.zones[i].o !== c.id && voisin(S, i, c.id));
@@ -164,19 +165,19 @@
         const zone = chezMoi[Math.min(chezMoi.length - 1, Math.floor(rng() * chezMoi.length))];
         S.attaque = { de: c.id, zone, force: Math.round((3 + 2 * S.rang) * (0.6 + 0.8 * rng())), fin: S.t + 60 };
         noter(S, `${c.nom} marchent sur ${carte(S.ville)[zone].nom}. Tu as une minute pour réagir.`, 'mauvais');
-      } else if (libres.length && S.rang >= 2 && rng() < 0.12) {
+      } else if (libres.length && rng() < 0.12) {
         const i = libres[0]; S.zones[i] = { o: c.id, f: Math.round(plafond(S) / 2) };
         noter(S, `${c.nom} ont pris ${carte(S.ville)[i].nom}.`, 'mauvais');
       }
     }
-    const defense = (S, i) => S.zones[i].f * arsenal.puissance(S);
+    const defense = (S, i) => S.zones[i].f * arsenal.puissance(S) * gestion().defense(S, i);
     const chanceTenir = (S) => S.attaque ? 1 - proba(S.attaque.force, defense(S, S.attaque.zone)) : 1;
     function subir(S, rng) {
       const a = S.attaque, z = S.zones[a.zone], nom = carte(S.ville)[a.zone].nom; S.attaque = null;
       if (z.o !== 'moi') return;
       chauffer(S, 4);
       if (rng() < 1 - proba(a.force, defense(S, a.zone))) { z.f = Math.max(1, Math.round(z.f * 0.75)); noter(S, `${nom} a tenu bon. ${clan(a.de).nom} rentrent chez eux.`, 'bon'); }
-      else if (miennes(S) > 1) { z.o = a.de; z.f = Math.max(2, Math.round(a.force * 0.6)); noter(S, `${nom} est tombé. ${clan(a.de).nom} y ont mis leurs guetteurs.`, 'mauvais'); }
+      else if (miennes(S) > 1) { gestion().chute(S, a.zone); z.o = a.de; z.f = Math.max(2, Math.round(a.force * 0.6)); noter(S, `${nom} est tombé. ${clan(a.de).nom} y ont mis leurs guetteurs.`, 'mauvais'); }
     }
     function donner(S, n) { for (const i of ORDRE) { if (miennes(S) >= n) break; if (S.zones[i].o !== 'moi') S.zones[i] = { o: 'moi', f: 3 + S.rang }; } }
     function valider(S, o) {

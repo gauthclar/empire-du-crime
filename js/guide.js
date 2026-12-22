@@ -6,28 +6,38 @@
   const M = typeof module !== 'undefined' && module.exports ? require('./moteur.js') : racine.Moteur;
   const rien = (o) => Object.keys(o).length === 0;
 
+  const appris = (n) => (S) => S.rangMax >= n; // une leçon ne revient pas à qui est déjà plus loin
+  // lire : une explication, à refermer avec « Compris ». systeme : attend que le grade l'ouvre.
   const ETAPES = [
-    { id: 'deal', cible: 'deal', texte: 'Clique sur « Dealer » pour gagner tes premiers billets.', fait: (S) => S.sale >= 10 || !rien(S.affaires) },
-    { id: 'guetteur', onglet: 'affaires', cible: 'rue0', texte: 'Achète ta première affaire : elle rapporte toute seule, même quand tu ne cliques pas.', fait: (S) => M.niv(S, 'rue0') >= 1 },
+    { id: 'deal', cible: 'deal', texte: 'Tu commences avec un sachet d\'herbe et un coin de rue. Clique sur « Dealer » pour vendre.', fait: (S) => S.sale >= 10 || !rien(S.affaires) },
+    { id: 'guetteur', onglet: 'affaires', cible: 'rue0', texte: 'Tu ne peux pas être partout. Achète ta première affaire : elle vend à ta place, tout le temps. C\'est elle qui te fera grandir, pas tes clics.', fait: (S) => M.niv(S, 'rue0') >= 1 },
     { id: 'bulles', onglet: 'affaires', cible: 'rue0', texte: 'Un doute sur un bouton, une jauge ou un onglet ? Passe la souris dessus, ou fais un appui long sur téléphone : une bulle t\'explique.', fait: () => false },
-    { id: 'palier', onglet: 'affaires', cible: 'rue0', texte: 'Monte-la au niveau 10 : à chaque palier, son revenu double.', fait: (S) => M.niv(S, 'rue0') >= 10 || S.rang > 0 },
-    { id: 'laverie', onglet: 'facades', cible: 'laverie', texte: 'Convaincs un patron de laverie de te vendre. Sa boutique changera ton argent sale en argent propre, indispensable pour progresser.', fait: (S) => !rien(S.facades) },
-    { id: 'amelio', onglet: 'affaires', cible: 'rue0', texte: 'Dépense ton argent propre dans « Améliorer » : l\'affaire rapporte le double.', fait: (S) => !rien(S.amelio) },
-    { id: 'produit', onglet: 'produits', cible: 'produits', texte: 'Trouve un fournisseur pour une nouvelle marchandise : tu choisis ensuite quoi vendre dans chaque quartier.', fait: (S) => !rien(S.produits) },
-    { id: 'grade', onglet: 'affaires', cible: 'promo', texte: 'Ton but : réunir assez d\'argent propre pour monter en grade. D\'ici là, achète des affaires et reprends des commerces.', fait: (S) => S.rang >= 1 },
-    { id: 'decisions', onglet: 'decisions', cible: 'decisions', texte: 'Chaque grade t\'impose des décisions définitives. Les choix risqués rapportent plus, mais un échec remplit ton dossier.', fait: (S) => S.rang >= 1 && !M.decisionsEnAttente(S).length },
-    { id: 'carte', onglet: 'carte', cible: 'carte', texte: 'Voici la ville. Touche une zone voisine de la tienne, puis achète-la ou attaque-la. Pour finir parrain, il te faudra toutes les zones.', fait: (S) => M.Z.miennes(S) >= 2 },
-    { id: 'armes', onglet: 'arsenal', cible: 'arsenal', texte: 'Arme tes hommes avant d\'attaquer un clan : à nombre égal, le mieux équipé gagne.', fait: (S) => M.arsenal.armes(S) > 0 },
-    { id: 'coup', onglet: 'equipe', cible: 'coups', texte: 'Lance un coup : un gros gain après un peu d\'attente, avec un risque de se faire remarquer.', fait: (S) => S.coups.length > 0 || S.coupsReussis > 0 },
-    { id: 'homme', onglet: 'equipe', cible: 'hommes', texte: 'Recrute un lieutenant : il multiplie les revenus de son milieu, et t\'attendra en prison s\'il est loyal.', fait: (S) => !rien(S.hommes) },
-    { id: 'placement', onglet: 'facades', cible: 'placements', texte: 'Tente un placement : mise de l\'argent sale sur un artiste ou un club, il ressort propre si ça marche.', fait: (S) => S.placements.length > 0 || S.cartons > 0 },
+    { id: 'lecon-chaleur', lire: true, cible: 'j-chaleur', texte: 'Nouvelle jauge : la chaleur. C\'est l\'attention de la police. Plus tes affaires grossissent, plus elle monte. À 100, c\'est la descente : tu perds de l\'argent et des affaires ferment deux minutes.', quand: (S) => M.niv(S, 'rue0') >= 5, fait: appris(1) },
+    { id: 'palier', onglet: 'affaires', cible: 'rue0', texte: 'Monte ta première affaire au niveau 10 : à chaque palier, son revenu double.', fait: (S) => M.niv(S, 'rue0') >= 10 || S.rang > 0 },
+    { id: 'lecon-propre', lire: true, onglet: 'facades', cible: 'laverie', texte: 'Ton argent est sale : dépense-le au grand jour et on te demandera d\'où il vient. Un commerce le fait passer pour sa recette. Il garde une commission et te rend de l\'argent propre, le seul qui paie les grades, les améliorations et les gens importants.', fait: appris(1) },
+    { id: 'laverie', onglet: 'facades', cible: 'laverie', texte: 'Trouve de quoi blanchir. Le patron de la laverie ne veut pas vendre : lis son caractère, puis choisis comment le convaincre.', fait: (S) => !rien(S.facades) },
+    { id: 'amelio', onglet: 'affaires', cible: 'rue0', texte: 'Voilà ton premier argent propre. Dépense-le dans « Améliorer » : l\'affaire rapporte le double, pour de bon.', fait: (S) => !rien(S.amelio) },
+    { id: 'produit', onglet: 'produits', cible: 'produits', texte: 'L\'herbe ne suffira pas. Trouve un fournisseur pour une deuxième marchandise, puis choisis laquelle vendre : elle rapporte plus, mais se remarque plus.', fait: (S) => !rien(S.produits) },
+    { id: 'grade', onglet: 'affaires', cible: 'promo', texte: 'Tu maîtrises la rue. Monter en grade ouvre un nouveau type d\'affaires et une ou deux nouveautés, pas plus. Cette carte dit quoi faire avant ; le grade se paie ensuite en argent propre.', fait: (S) => S.rang >= 1 },
+    { id: 'decisions', systeme: 'decisions', onglet: 'decisions', cible: 'decisions', texte: 'Chaque grade t\'impose des décisions définitives. Les choix risqués rapportent plus, mais un échec remplit ton dossier.', fait: (S) => S.rang >= 1 && !M.decisionsEnAttente(S).length },
+    { id: 'lecon-dossier', systeme: 'decisions', lire: true, cible: 'j-dossier', texte: 'Nouvelle jauge : le dossier. C\'est ce que la justice peut prouver. Les descentes et les choix risqués qui tournent mal le remplissent, et il redescend très lentement. À 100, c\'est le procès, et peut-être la prison.', fait: appris(2) },
+    { id: 'carte', systeme: 'carte', onglet: 'carte', cible: 'carte', texte: 'Voici la ville, ton vrai but. Chaque zone tenue amène des clients et 6 % de revenus. Touche une zone libre voisine de la tienne, puis achète-la ou attaque-la.', fait: (S) => M.Z.miennes(S) >= 2 },
+    { id: 'homme', systeme: 'equipe', onglet: 'equipe', cible: 'hommes', texte: 'Tu ne peux plus tout diriger seul. Recrute un lieutenant, ton capo : il double les revenus de son milieu. Sa loyauté s\'use, une prime la remonte. Fidèle, il t\'attendra même si tu vas en prison ; négligé, il te vendra.', fait: (S) => !rien(S.hommes) },
+    { id: 'coup', systeme: 'equipe', onglet: 'equipe', cible: 'coups', texte: 'Lance un coup : un gros gain d\'un seul tenant après un peu d\'attente. Raté, il attire la police. Un bon lieutenant améliore les chances.', fait: (S) => S.coups.length > 0 || S.coupsReussis > 0 },
+    { id: 'placement', systeme: 'placements', onglet: 'facades', cible: 'placements', texte: 'Autre façon de blanchir : miser sur un artiste ou un club. L\'argent ressort propre, multiplié si ça marche, presque perdu si ça rate.', fait: (S) => S.placements.length > 0 || S.cartons > 0 },
+    { id: 'lecon-clans', systeme: 'clans', lire: true, onglet: 'carte', cible: 'clans', texte: 'Les autres clans te prennent au sérieux. Ils peuvent maintenant attaquer tes zones, et toi les leurs. Des cadeaux améliorent vos relations, une trêve les arrête, un allié compte ses zones avec les tiennes.', fait: appris(4) },
+    { id: 'armes', systeme: 'arsenal', onglet: 'arsenal', cible: 'arsenal', texte: 'Arme tes hommes avant d\'attaquer un clan : à nombre égal, le mieux équipé gagne.', fait: (S) => M.arsenal.armes(S) > 0 },
+    { id: 'amenager', systeme: 'zones', onglet: 'carte', cible: 'zone', texte: 'Tes zones peuvent faire mieux que rapporter. Touche l\'une des tiennes et aménage-la : revenus, hommes gratuits, blanchiment, discrétion ou défense.', fait: (S) => !rien(S.amenages) },
+    { id: 'responsable', systeme: 'zones', onglet: 'carte', cible: 'zone', texte: 'Confie une zone à un lieutenant : elle se défend mieux et son aménagement rend plus. En échange, il n\'aide plus aux attaques.', fait: (S) => Object.keys(S.hommes).some((h) => M.gestion.poste(S, h) >= 0) },
+    { id: 'lecon-fournisseurs', systeme: 'fournisseurs', lire: true, onglet: 'produits', cible: 'produits', texte: 'Tes fournisseurs veulent être traités en partenaires. Leur confiance s\'use et fait varier ce que rapporte leur produit. Un cadeau de temps en temps suffit ; les menaces se paient.', fait: appris(5) },
+    { id: 'contrat', systeme: 'contrats', onglet: 'equipe', cible: 'contrats', texte: 'Un clan te propose du travail. Accepte un contrat : il paie, et vous rapproche d\'une alliance.', fait: (S) => !!S.contrat || S.contratsFaits > 0 },
   ];
   const ALERTES = [
     { id: 'quartier', onglet: 'produits', cible: 'quartiers', texte: 'Un nouveau quartier s\'ouvre, avec d\'autres goûts. Choisis quoi y vendre : tous les clients ne veulent pas la même chose.', quand: (S) => M.quartiers(S).length > 1 && M.quartiers(S).slice(1).every((q) => !S.ventes[q.id]) && !M.decisionsEnAttente(S).length, fait: (S) => M.quartiers(S).slice(1).some((q) => S.ventes[q.id]) },
     { id: 'attaque', onglet: 'carte', cible: 'carte', texte: 'Un clan marche sur une de tes zones. Envoie-y des hommes, ou signe une trêve avant la fin du compte à rebours.', quand: (S) => !!S.attaque, fait: (S) => !S.attaque },
     { id: 'appel', cible: 'appel', texte: 'Quelqu\'un t\'appelle. Prends ton temps, la partie continue. Ta réponse aura des conséquences.', quand: (S) => !!S.evenement, fait: (S) => !S.evenement },
     { id: 'dossier', onglet: 'police', cible: 'dossier', texte: 'Ton dossier grossit. À 100, c\'est le procès, et peut-être la prison. Tu peux payer pour l\'alléger.', quand: (S) => S.dossier >= 35, fait: (S) => S.dossier < 25 },
-    { id: 'chaleur', onglet: 'police', cible: 'chaleur', texte: 'La police te cherche. À 100, c\'est la descente. Paie des contacts, ou passe un milieu en « Discret » dans Affaires.', quand: (S) => S.chaleur >= 55, fait: (S) => S.chaleur < 40 },
+    { id: 'chaleur', onglet: 'police', cible: 'chaleur', texte: 'La police te cherche. À 100, c\'est la descente. Paie des contacts, ou passe un milieu en « Discret » dans Affaires.', quand: (S) => S.chaleur >= 55 && visible(S, 'chaleur'), fait: (S) => S.chaleur < 40 },
     { id: 'dynastie', onglet: 'dynastie', cible: 'dynastie', texte: 'Tu peux désormais passer la main : ton héritier repart de zéro dans une autre ville, mais bien plus fort.', quand: (S) => S.rang >= M.EQ.rangHeritage && S.generation === 1, fait: (S) => S.generation > 1 },
   ];
   const TOUTES = [...ETAPES, ...ALERTES];
@@ -38,37 +48,54 @@
     ETAPES.forEach((e) => { if (S.aides[e.id] !== 2 && e.fait(S)) S.aides[e.id] = 2; });
     ALERTES.forEach((e) => { if (S.aides[e.id] === 1 && e.fait(S)) S.aides[e.id] = 2; });
     if (S.aideCoupee) return null;
-    const c = ALERTES.find((e) => S.aides[e.id] !== 2 && e.quand(S)) || ETAPES.find((e) => S.aides[e.id] !== 2);
+    const c = ALERTES.find((e) => S.aides[e.id] !== 2 && e.quand(S)) || ETAPES.find((e) => S.aides[e.id] !== 2 && (!e.systeme || M.ouvert(S, e.systeme)) && (!e.quand || e.quand(S)));
     if (c && !S.aides[c.id]) S.aides[c.id] = 1;
     return c || null;
   }
   function passer(S, id) { if (TOUTES.some((e) => e.id === id)) S.aides[id] = 2; }
 
-  // Un onglet n'apparaît que lorsqu'il sert à quelque chose.
+  // Au tout début, il n'y a qu'un bouton. Le reste apparaît quand il sert à quelque chose.
+  function visible(S, id) {
+    if (Math.max(S.rang, S.rangMax) >= 1 || S.peines > 0 || S.generation > 1) return true;
+    const n = M.niv(S, 'rue0'), boutique = !rien(S.facades);
+    if (id === 'affaires') return S.gagne >= 10 || !rien(S.affaires);
+    if (id === 'debit') return !rien(S.affaires);
+    if (id === 'chaleur') return n >= 5 || S.chaleur >= 20;
+    if (id === 'quantites') return n >= 10;
+    if (id === 'propre') return boutique || S.propre > 0;
+    if (id === 'grade') return !rien(S.produits) || n >= 25;
+    if (id === 'dossier') return S.dossier > 0;
+    return true;
+  }
   function ongletVisible(S, id) {
-    if (S.rang >= 1 || S.peines > 0 || S.generation > 1) return id !== 'dynastie' || S.rang >= 4 || S.peines > 0 || S.generation > 1;
-    if (id === 'facades') return M.niv(S, 'rue0') >= 5 || !rien(S.facades);
-    if (id === 'produits') return !rien(S.facades);
-    if (id === 'police') return S.chaleur >= 20 || S.dossier > 0;
-    return id === 'affaires' || id === 'carnet';
+    if (M.OUVERTURES.some((o) => o.id === id)) return M.ouvert(S, id);
+    if (id === 'police') return S.dossier > 0 || S.rangMax >= 2 || S.chaleur >= 40;
+    if (Math.max(S.rang, S.rangMax) >= 1 || S.peines > 0 || S.generation > 1) return true;
+    if (id === 'affaires') return visible(S, 'affaires');
+    if (id === 'facades') return M.niv(S, 'rue0') >= 10 || !rien(S.facades);
+    if (id === 'produits') return !rien(S.produits) || !rien(S.facades) && (!rien(S.amelio) || M.niv(S, 'rue0') >= 25);
+    return !rien(S.affaires); // carnet
   }
 
+  // [titre, texte], ou [titre, système, texte] si le sujet n'existe qu'une fois ouvert.
   const RESUME = [
     ['À quoi sert ce bouton ?', 'Passe la souris dessus, ou fais un appui long sur téléphone. S\'il est grisé, la bulle dit ce qu\'il te manque.'],
     ['Argent sale', 'Tes affaires en rapportent en continu. Il achète des affaires et des commerces.'],
     ['Argent propre', 'Il sort de l\'onglet Blanchiment. Il paie les grades, les améliorations, les lieutenants et la police.'],
     ['Marchandise', 'Un produit par quartier. Les drogues dures rapportent là où on en veut, font fuir les autres clients et attirent la police.'],
-    ['Carte', 'Tiens les 12 zones, seul ou avec un allié, pour devenir parrain. Chaque zone ajoute 6 % de revenus. Aucune attaque quand tu n\'es pas là.'],
-    ['Arsenal', 'Les armes rendent chaque homme plus fort, en attaque et en défense. Les véhicules aident la guerre, les coups et la contrebande.'],
-    ['Patrons et fournisseurs', 'Un patron vend quand sa réticence tombe à 0 : lis son caractère pour choisir entre cadeau, offre, corruption et menace. Un fournisseur content livre mieux.'],
-    ['Grades', 'Chaque grade ouvre un milieu et demande des décisions. Le but est de finir parrain.'],
+    ['Carte', 'carte', 'Tiens les 12 zones, seul ou avec un allié, pour devenir parrain. Chaque zone ajoute 6 % de revenus. Aucune attaque quand tu n\'es pas là.'],
+    ['Zones', 'zones', 'Aménage chaque zone et confie-la à un lieutenant. Les commerces installés chez toi blanchissent plus, ceux qui sont chez un clan se font racketter.'],
+    ['Contrats', 'contrats', 'Des missions courtes pour les clans, dans Équipe. Elles paient et améliorent vos relations.'],
+    ['Arsenal', 'arsenal', 'Les armes rendent chaque homme plus fort, en attaque et en défense. Les véhicules aident la guerre, les coups et la contrebande.'],
+    ['Patrons et fournisseurs', 'fournisseurs', 'Un patron vend quand sa réticence tombe à 0 : lis son caractère pour choisir entre cadeau, offre, corruption et menace. Un fournisseur content livre mieux.'],
+    ['Grades', 'Chaque grade ouvre un milieu et une ou deux nouveautés. Il faut avoir pris en main les précédentes pour monter. Le but est de finir parrain.'],
     ['Chaleur', 'Elle monte avec tes affaires, surtout en style agressif. À 100, descente de police.'],
     ['Dossier', 'Les descentes, les échecs et les mauvais choix le remplissent. À 100, procès, et souvent la prison.'],
     ['Prison', 'Tu perds presque tout, mais tu gardes des contacts et tes lieutenants fidèles, et tu remontes trois fois plus vite.'],
     ['Grands nombres', 'k : mille. M : million. Md : milliard. Bn : mille milliards. Bd, Tn, Td, Qa, Qd : mille fois plus à chaque fois.'],
     ['En ton absence', 'Tes affaires tournent encore, au ralenti, pendant 8 heures. Aucune descente quand tu n\'es pas là.'],
   ];
-  const G = { ETAPES, ALERTES, RESUME, conseil, passer, ongletVisible };
+  const G = { ETAPES, ALERTES, RESUME, conseil, passer, ongletVisible, visible };
   if (typeof module !== 'undefined' && module.exports) module.exports = G;
   else racine.Guide = G;
 })(typeof window !== 'undefined' ? window : globalThis);
