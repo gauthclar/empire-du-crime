@@ -60,6 +60,24 @@
         'Botnet', 'Voleurs de rêves', 'IA de contrebande', 'Lobby', 'Arrondissement privé', 'Banque centrale'] },
   ];
 
+  /* La marchandise vendue par la rue (et, à moitié, par la contrebande).
+     gain et expo multiplient revenus et visibilité ; trace s'ajoute au dossier à chaque descente.
+     noms : un par ville, dans l'ordre de VILLES. */
+  const PRODUITS = [
+    { id: 'herbe', rang: 0, gain: 1, expo: 1, trace: 0, texte: 'Le quartier ferme les yeux. Ça paie le loyer, pas plus.',
+      noms: ['de l\'herbe', 'de la bière', 'de l\'herbe', 'de l\'herbe', 'de l\'herbe de synthèse'] },
+    { id: 'shit', rang: 0, gain: 1.5, expo: 1.15, trace: 0, texte: 'Se cache mieux, se vend plus vite, et revient chaque vendredi.',
+      noms: ['du shit', 'du gin de baignoire', 'du haschich', 'du shit', 'du shit orbital'] },
+    { id: 'cachets', rang: 1, gain: 2.3, expo: 1.35, trace: 2, texte: 'Une clientèle de fêtards, bruyante et fidèle.',
+      noms: ['de l\'ecstasy', 'du whisky', 'des cachets', 'de l\'ecstasy', 'des bonbons à rêves'] },
+    { id: 'coke', rang: 2, dure: true, gain: 3.8, expo: 1.8, trace: 5, texte: 'Les beaux quartiers t\'appellent enfin. Les stups aussi.',
+      noms: ['de la cocaïne', 'de l\'opium', 'de la cocaïne', 'de la cocaïne', 'de la neige bleue'] },
+    { id: 'heroine', rang: 3, dure: true, gain: 6, expo: 2.4, trace: 8, texte: 'Énormément d\'argent. Le quartier, lui, ne te pardonne pas.',
+      noms: ['de l\'héroïne', 'de la morphine', 'de l\'héroïne', 'de l\'héroïne', 'du souvenir pur'] },
+    { id: 'crack', rang: 5, dure: true, gain: 9, expo: 3, trace: 12, texte: 'Rien ne rapporte autant, rien ne détruit autant. Chaque descente pèse lourd.',
+      noms: ['du crack', 'de l\'héroïne', 'du crack', 'de la meth', 'du vide liquide'] },
+  ];
+
   // rang : rang minimum. L'ordre donne aussi l'échelle économique.
   const FACADES = [
     { id: 'laverie', nom: 'Laverie', texte: 'Des tambours qui tournent à vide toute la nuit.' },
@@ -182,6 +200,23 @@
     { id: 'diner', rang: 7, qui: 'Les autres familles', texte: 'Un dîner, cinq chaises, une nappe blanche. Ils insistent pour que tu viennes seul.', choix: [
       { nom: 'Y aller seul', p: 0.6, ok: { r: 'Au dessert, ils se partagent les restes. Tu prends le plat.', sale: 600 }, ko: { r: 'Tu ressors par la cuisine, plus léger.', sale: -300 } },
       { nom: 'Envoyer des fleurs', ok: { r: 'Ils ont compté les roses. Nombre pair.', chaleur: -5, sale: -30 } }] },
+    { id: 'coupe', rang: 0, qui: 'Un client', texte: 'Ta dernière livraison a un goût bizarre, dit-il. Il n\'est pas le seul à le dire.', choix: [
+      { nom: 'Jeter le lot', ok: { r: 'Tu perds de l\'argent, pas ta réputation.', sale: -45, chaleur: -5 } },
+      { nom: 'Écouler quand même', p: 0.45, ok: { r: 'Personne n\'a réclamé. Cette fois.', sale: 90 }, ko: { r: 'Trois clients à l\'hôpital, et ils ont donné ton prénom.', chaleur: 22 } }] },
+    { id: 'voisins', rang: 0, qui: 'Une voisine du troisième', texte: 'Elle en a assez du passage dans le hall. Elle a un carnet, avec les heures.', choix: [
+      { nom: 'Déplacer le point de vente', ok: { r: 'Le hall est calme. La caisse aussi, un moment.', mult: [0.7, 90], chaleur: -12 } },
+      { nom: 'Lui monter ses courses', ok: { r: 'Elle garde le carnet, mais elle a cessé d\'écrire.', sale: -30, chaleur: -5 } },
+      { nom: 'L\'ignorer', p: 0.4, ok: { r: 'Elle s\'est lassée la première.' }, ko: { r: 'Le carnet est au commissariat.', chaleur: 15 } }] },
+    { id: 'fournisseur', rang: 1, qui: 'Ton fournisseur', texte: 'Il augmente ses prix. Il dit que c\'est la route, la guerre, la météo.', choix: [
+      { nom: 'Payer', ok: { r: 'Il te garde la meilleure part du lot.', sale: -75, mult: [1.6, 240] } },
+      { nom: 'Passer par son concurrent', p: 0.6, ok: { r: 'Moins cher, et meilleur.', mult: [2, 240] }, ko: { r: 'Le concurrent était un policier très patient.', chaleur: 24 } }] },
+    { id: 'overdose', rang: 2, dure: true, qui: 'Un guetteur', texte: 'Un gamin du bloc est aux urgences. Il achetait chez toi.', choix: [
+      { nom: 'Payer les soins, sans le dire', ok: { r: 'Il s\'en sort. Sa mère a compris. Elle ne te salue plus.', propre: -90, dossier: -5 } },
+      { nom: 'Arrêter la vente quelques jours', ok: { r: 'Le bloc respire un peu. Toi, tu comptes les pertes.', mult: [0.5, 180], chaleur: -15 } },
+      { nom: 'Faire comme si de rien n\'était', p: 0.3, ok: { r: 'Personne n\'a parlé. Personne ne t\'a regardé non plus.' }, ko: { r: 'Sa mère, elle, est allée parler au juge.', chaleur: 30 } }] },
+    { id: 'chimiste', rang: 3, dure: true, qui: 'Un étudiant en chimie', texte: 'Il prétend pouvoir doubler tes marges. Il a des lunettes et aucun ami.', choix: [
+      { nom: 'L\'engager', p: 0.6, ok: { r: 'Il tenait parole. Il lui faut juste une meilleure hotte.', propre: -60, mult: [2.5, 300] }, ko: { r: 'Le garage a brûlé. On l\'a vu depuis la préfecture.', propre: -60, chaleur: 28 } },
+      { nom: 'Le renvoyer à ses examens', ok: { r: 'Il aura mention bien.', chaleur: -4 } }] },
     // évènements liés aux lieutenants
     { id: 'h_dispute', rang: 1, homme: true, qui: '{h}', texte: '« On me doit du respect, et une part. Dans cet ordre, ou dans l\'autre. »', choix: [
       { nom: 'Augmenter sa part', ok: { r: '{h} sourit pour la première fois depuis des mois.', propre: -60, loyaute: 25 } },
@@ -223,6 +258,7 @@
     { id: 'rang8', nom: 'Le fauteuil', texte: 'Devenir parrain', test: (s) => s.rangMax >= 8 },
     { id: 'cent', nom: 'Franchise', texte: 'Pousser une affaire au niveau 100', test: (s) => Object.values(s.affaires).some((n) => n >= 100) },
     { id: 'tousmilieux', nom: 'Touche-à-tout', texte: 'Tenir les huit milieux à la fois', test: (s) => MILIEUX.every((m) => [0, 1, 2].some((k) => s.affaires[m.id + k] > 0)) },
+    { id: 'dures', nom: 'Point de non-retour', texte: 'Vendre une drogue dure', test: (s) => PRODUITS.some((p) => p.dure && p.id === s.produit) },
     { id: 'rafle1', nom: 'Six heures du matin', texte: 'Subir une descente', test: (s) => s.rafles >= 1 },
     { id: 'rafle10', nom: 'Client fidèle', texte: 'Subir dix descentes', test: (s) => s.rafles >= 10 },
     { id: 'brulant', nom: 'Funambule', texte: 'Atteindre 95 de chaleur sans descente', test: (s) => s.chaleur >= 95 },
@@ -240,7 +276,7 @@
     { id: 'villes', nom: 'Le parrain des parrains', texte: 'Conquérir les cinq villes', test: (s) => s.conquises.length >= 5 },
   ];
 
-  const D = { MILIEUX, RANGS, VILLES, FACADES, PLACEMENTS, CONTACTS, HOMMES, COUPS, EVENEMENTS, TRAHISON, ATOUTS, SUCCES };
+  const D = { MILIEUX, RANGS, VILLES, PRODUITS, FACADES, PLACEMENTS, CONTACTS, HOMMES, COUPS, EVENEMENTS, TRAHISON, ATOUTS, SUCCES };
   if (typeof module !== 'undefined' && module.exports) module.exports = D;
   else racine.Donnees = D;
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -129,6 +129,23 @@ test('placement : la mise part sale, revient propre, et un bide marque le dossie
   assert.equal(b.propre, 75); assert.ok(b.dossier > 0);
 });
 
+test('marchandise : à débloquer selon le rang, rapporte plus et chauffe plus', () => {
+  M.D.PRODUITS.forEach((p) => assert.equal(p.noms.length, M.D.VILLES.length));
+  const S = riche(0);
+  assert.equal(M.debloquerProduit(S, 'coke'), false, 'rang trop bas'); assert.equal(M.vendre(S, 'shit'), false, 'pas de fournisseur');
+  S.rang = 2; S.affaires.contrebande0 = 10;
+  const rev = M.revenuAffaire(S, M.AFFAIRES[0]), ex = M.exposition(S, 'rue'), cas = M.exposition(S, 'casse');
+  assert.ok(M.debloquerProduit(S, 'coke')); assert.equal(S.produit, 'coke');
+  assert.ok(Math.abs(M.revenuAffaire(S, M.AFFAIRES[0]) / rev - 3.8) < 1e-9); assert.ok(Math.abs(M.exposition(S, 'rue') / ex - 1.8) < 1e-9); assert.equal(M.exposition(S, 'casse'), cas);
+  assert.ok(M.vendre(S, 'herbe')); assert.ok(Math.abs(M.revenuAffaire(S, M.AFFAIRES[0]) - rev) < 1e-9);
+  const X = M.charger(JSON.stringify({ v: 1, produit: 'coke' })); assert.equal(X.produit, 'herbe');
+});
+
+test('les évènements de drogue dure ne tombent que si on en vend', () => {
+  const tires = (produit) => { const S = riche(3); S.produit = produit; const vus = new Set(); for (let i = 0; i < 400; i++) { M.tirerEvenement(S, () => (i % 40) / 40); vus.add(S.evenement.id); } return vus; };
+  assert.ok(!tires('herbe').has('overdose')); assert.ok(tires('coke').has('overdose'));
+});
+
 test('sauvegarde : aller-retour fidèle, et données abîmées écartées', () => {
   const S = riche(4); toutDecider(S); S.hommes = { momo: { loyaute: 40 } }; S.justice = 'proces';
   assert.deepEqual(JSON.parse(JSON.stringify(M.charger(JSON.stringify(S)))), JSON.parse(JSON.stringify(S)));

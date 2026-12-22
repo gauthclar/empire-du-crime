@@ -30,7 +30,7 @@
   const A = parId(AFFAIRES), M = parId(D.MILIEUX), H = parId(D.HOMMES), C = parId(D.COUPS);
   const FACADES = D.FACADES.map((f, i) => ({ ...f, rang: i, cout: 5 * AFFAIRES[i * 3].cout, cap: 3 * AFFAIRES[i * 3].rev }));
   const CONTACTS = D.CONTACTS.map((c) => ({ ...c, cout: 4 * AFFAIRES[c.rang * 3].cout }));
-  const F = parId(FACADES), K = parId(CONTACTS), T = parId(D.ATOUTS), V = parId(D.VILLES), I = parId(D.PLACEMENTS);
+  const F = parId(FACADES), K = parId(CONTACTS), T = parId(D.ATOUTS), V = parId(D.VILLES), I = parId(D.PLACEMENTS), P = parId(D.PRODUITS);
   const CONTACT_MAX = 10, AMELIO_MAX = 6;
 
   // ---- État --------------------------------------------------------------
@@ -39,7 +39,7 @@
       affaires: {}, amelio: {}, modes: {}, facades: {}, part: 0.4, contacts: {}, hommes: {}, coups: [],
       effets: [], fermes: {}, evenement: null, prochainEvt: 90, prochainJackpot: 60,
       ville: 'marseille', generation: 1, choix: {}, bonusPeine: null, dossier: 0, nettoyages: 0, justice: null, peines: 0, ancienRang: 0, conquises: [], heritage: 0, heritageTotal: 0, atouts: {},
-      succes: {}, journal: [], clics: 0, rafles: 0, coupsReussis: 0, departs: 0, placements: [], cartons: 0 };
+      succes: {}, journal: [], clics: 0, rafles: 0, coupsReussis: 0, departs: 0, placements: [], cartons: 0, aides: {}, aideCoupee: 0, produit: 'herbe', produits: {} };
   }
   function noter(S, texte, ton) {
     S.journal.unshift({ texte, ton: ton || '', t: S.t });
@@ -160,6 +160,18 @@
   // La ville se souvient de toi : revenus x3 tant que tu n'as pas retrouvé ton ancien grade.
   const retour = (S) => (S.rang < S.ancienRang ? 3 : 1);
 
+  // ---- Marchandise -------------------------------------------------------
+  const nomProduit = (S, id) => P[id].noms[D.VILLES.findIndex((v) => v.id === S.ville)];
+  // Plein effet dans la rue, atténué dans la contrebande, nul ailleurs.
+  const effetProduit = (S, m, cle) => m === 'rue' ? P[S.produit][cle] : m === 'contrebande' ? Math.sqrt(P[S.produit][cle]) : 1;
+  const connait = (S, id) => id === 'herbe' || !!S.produits[id];
+  const coutProduit = (S, id) => prix(S) * (id === 'shit' ? 100 : 5 * A[D.MILIEUX[P[id].rang].id + 0].cout);
+  function debloquerProduit(S, id) {
+    if (connait(S, id) || P[id].rang > S.rang || !payer(S, 'propre', coutProduit(S, id))) return false;
+    S.produits[id] = 1; S.produit = id; return true;
+  }
+  function vendre(S, id) { if (!P[id] || !connait(S, id)) return false; S.produit = id; return true; }
+
   // ---- Revenus -----------------------------------------------------------
   function multGlobal(S) {
     return (1 + EQ.heritageBonus * S.heritageTotal) * (1 + 0.25 * atout(S, 'nom')) *
@@ -174,7 +186,7 @@
     const n = niv(S, a.id);
     if (!n) return 0;
     return n * a.rev * 2 ** (nbPaliers(n) + (S.amelio[a.id] || 0)) * mode(S, a.milieu).rev *
-      multHomme(S, a.milieu) * (V[S.ville].bonus[a.milieu] || 1) * (mods(S).m[a.milieu] || 1) * multGlobal(S);
+      multHomme(S, a.milieu) * (V[S.ville].bonus[a.milieu] || 1) * (mods(S).m[a.milieu] || 1) * effetProduit(S, a.milieu, 'gain') * multGlobal(S);
   }
   const multEffets = (S) => S.effets.reduce((p, e) => (e.fin > S.t ? p * e.val : p), 1);
   function revenuBase(S) { return AFFAIRES.reduce((s, a) => s + revenuAffaire(S, a), 0); }
@@ -182,7 +194,7 @@
     return AFFAIRES.reduce((s, a) => s + (ferme(S, a.milieu) ? 0 : revenuAffaire(S, a)), 0) * multEffets(S);
   }
   function gainDeal(S) {
-    return (multGlobal(S) + 0.04 * revenu(S)) * mods(S).deal * (1 + 0.2 * perk(S, 'rue')) * 2 ** atout(S, 'poigne');
+    return (multGlobal(S) + 0.04 * revenu(S)) * Math.sqrt(P[S.produit].gain) * mods(S).deal * (1 + 0.2 * perk(S, 'rue')) * 2 ** atout(S, 'poigne');
   }
   function gagner(S, x) { S.sale += x; S.gagne += x; S.gagneTotal += x; }
   function dealer(S) { const g = gainDeal(S); gagner(S, g); S.clics++; return g; }
@@ -260,7 +272,7 @@
   // ---- Police ------------------------------------------------------------
   function exposition(S, m) {
     if (!niveauMilieu(S, m) || ferme(S, m)) return 0;
-    return M[m].expo * mode(S, m).expo * V[S.ville].expo * mods(S).expo * (1 - 0.02 * Math.min(25, perk(S, 'faux'))) * (1 - 0.08 * atout(S, 'silence'));
+    return M[m].expo * effetProduit(S, m, 'expo') * mode(S, m).expo * V[S.ville].expo * mods(S).expo * (1 - 0.02 * Math.min(25, perk(S, 'faux'))) * (1 - 0.08 * atout(S, 'silence'));
   }
   const protection = (S) => CONTACTS.reduce((s, c) => s + 1.5 * (S.contacts[c.id] || 0), 0);
   const cibleChaleur = (S) => Math.max(0, D.MILIEUX.reduce((s, m) => s + exposition(S, m.id), 0) - protection(S));
@@ -274,7 +286,7 @@
     const perte = S.sale * EQ.perteRafle * (atout(S, 'avocats') ? 0.5 : 1);
     S.sale -= perte; S.rafles++; S.chaleur = 45;
     const pire = D.MILIEUX.map((m) => m.id).sort((a, b) => exposition(S, b) - exposition(S, a))[0];
-    S.fermes[pire] = S.t + 120; instruire(S, 14);
+    S.fermes[pire] = S.t + 120; instruire(S, 14 + P[S.produit].trace);
     noter(S, `Descente de police. ${M[pire].nom} ferme deux minutes, un tas de billets part sous scellés.`, 'mauvais');
     return { perte, milieu: pire };
   }
@@ -330,7 +342,7 @@
     const ids = Object.keys(S.hommes);
     const traitre = ids.find((h) => S.hommes[h].loyaute < 25);
     if (traitre) { S.evenement = { id: D.TRAHISON.id, homme: traitre }; return; }
-    const poss = D.EVENEMENTS.filter((e) => e.rang <= S.rang && (!e.homme || ids.length) && e.id !== S.dernierEvt);
+    const poss = D.EVENEMENTS.filter((e) => e.rang <= S.rang && (!e.homme || ids.length) && (!e.dure || P[S.produit].dure) && e.id !== S.dernierEvt);
     const e = poss[Math.floor(rng() * poss.length)];
     S.evenement = { id: e.id, homme: e.homme ? ids[Math.floor(rng() * ids.length)] : null };
     S.dernierEvt = e.id;
@@ -399,7 +411,7 @@
   }
 
   // ---- Héritage ----------------------------------------------------------
-  const GARDES = ['gagneTotal', 'rangMax', 'conquises', 'atouts', 'succes', 'clics', 'rafles', 'coupsReussis', 'departs', 'part', 'peines', 'cartons'];
+  const GARDES = ['gagneTotal', 'rangMax', 'conquises', 'atouts', 'succes', 'clics', 'rafles', 'coupsReussis', 'departs', 'part', 'peines', 'cartons', 'aides', 'aideCoupee'];
   const pointsHeritage = (S) => S.rang < EQ.rangHeritage ? 0 : Math.floor(5 * (1 + S.gagne / EQ.heritageSeuil) ** EQ.heritageExp);
   const villesOuvertes = (S, gen) => D.VILLES.filter((v) => v.gen <= gen);
   function passerLaMain(S, ville) {
@@ -446,6 +458,7 @@
     S.journal = S.journal.filter((j) => j && typeof j.texte === 'string').slice(0, 30);
     S.conquises = [...new Set(S.conquises.filter((v) => V[v]))];
     if (!V[S.ville]) S.ville = 'marseille';
+    S.produits = nombres(S.produits, P); if (!P[S.produit] || !connait(S, S.produit)) S.produit = 'herbe';
     S.rang = Math.min(8, Math.floor(S.rang)); S.part = Math.min(1, S.part);
     S.choix = Object.fromEntries(Object.entries(S.choix).filter(([k, c]) => {
       const [r, i] = k.split('-'), d = X.PALIERS[r] && X.PALIERS[r][i], opt = d && c && d.choix[c.i];
@@ -464,7 +477,7 @@
     nouveau, charger, tick, absence, dealer, gainDeal, revenu, revenuBase, revenuAffaire, multEffets, multGlobal, niv, niveauMilieu, perk, mode, ferme,
     prochainPalier, nomAffaire, capacite, commission, debitBlanchi, lotAffaire, lotFacade, acheterAffaire, acheterFacade,
     coutAmelio, ameliorer, coutContact, corrompre, rangHomme, coutHomme, recruter, coutPrime, prime, coutRang, monter,
-    exposition, protection, cibleChaleur, coutEtouffer, etouffer, rafle, maxCoups, rangCoup, chanceCoup, gainCoup, lancerCoup, nomPlacement, placer,
+    exposition, protection, cibleChaleur, coutEtouffer, etouffer, rafle, maxCoups, rangCoup, chanceCoup, gainCoup, lancerCoup, nomPlacement, placer, P, nomProduit, connait, coutProduit, debloquerProduit, vendre,
     defEvt, texteEvt, tirerEvenement, choisir, heuresAbsence, partAbsence, pointsHeritage, villesOuvertes, passerLaMain, appliquerCarnet, coutAtout, acheterAtout };
   if (typeof module !== 'undefined' && module.exports) module.exports = Moteur;
   else racine.Moteur = Moteur;

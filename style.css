@@ -51,7 +51,8 @@ button { cursor: pointer; }
 /* Le panneau */
 #panneau { display: flex; flex-direction: column; min-width: 0; min-height: 0; }
 #onglets { display: flex; gap: .25rem; padding: .9rem 1.5rem 0; overflow-x: auto; border-bottom: 2px solid var(--carte); }
-#onglets button { flex: none; padding: .55rem .8rem .7rem; background: none; border: 0; border-bottom: 3px solid transparent; color: var(--doux); font-weight: 600; }
+.ligne.actif { box-shadow: inset 4px 0 var(--accent); padding-left: 1rem; }
+#onglets button { flex: none; padding: .55rem .62rem .7rem; background: none; border: 0; border-bottom: 3px solid transparent; color: var(--doux); font-weight: 600; }
 #onglets button[aria-selected=true] { color: var(--encre); border-color: var(--accent); }
 #onglets button:focus-visible { outline-offset: -3px; }
 #onglets sup { margin-left: .3rem; padding: .05rem .4rem; border-radius: 9px; background: var(--accent); color: var(--sur-accent); font-size: .75rem; vertical-align: 1px; }
@@ -103,7 +104,18 @@ textarea { width: 100%; max-width: 46rem; height: 5rem; padding: .6rem; backgrou
 .verdict { max-width: 46rem; padding-top: 1.5rem; }
 .verdict .titre { font-size: clamp(2.2rem, 4vw, 3.4rem); }
 
+/* Le conseil : sous le contenu, il n'en décale jamais les boutons */
+#guide { display: flex; align-items: center; justify-content: space-between; gap: .4rem 1.25rem; padding: .8rem 1.75rem; background: var(--carte); border-top: 3px solid var(--accent); }
+#guide[hidden] { display: none; }
+#guide p { max-width: 62ch; }
+#guide div { flex: none; display: flex; gap: .25rem; }
+#guide button { padding: .4rem .6rem; border: 0; border-radius: 8px; background: none; color: var(--doux); font-size: .925rem; }
+#guide .montrer { background: var(--accent); color: var(--sur-accent); font-weight: 650; }
+.vise { border-radius: 8px; animation: vise .6s ease-in-out 4 alternate; outline: 3px solid var(--accent); outline-offset: 4px; }
+@keyframes vise { from { outline-offset: 10px; } to { outline-offset: 4px; } }
+
 @media (max-width: 860px) {
+  #guide { position: sticky; bottom: 0; z-index: 1; flex-wrap: wrap; padding: .6rem 1.1rem; }
   #jeu { display: block; height: auto; }
   #scene { height: 27rem; }
   #affiche { padding: 1rem 1.1rem; } #sale { margin-top: .6rem; }
@@ -118,4 +130,4 @@ textarea { width: 100%; max-width: 46rem; height: 5rem; padding: .6rem; backgrou
   .ligne.sans .actions { grid-column: 1; }
   .promo { grid-template-columns: 1fr; }
 }
-@media (prefers-reduced-motion: reduce) { #flottants span { animation-duration: .01s; } .jauge u { transition: none; } }
+@media (prefers-reduced-motion: reduce) { .vise { animation: none; } #flottants span { animation-duration: .01s; } .jauge u { transition: none; } }
