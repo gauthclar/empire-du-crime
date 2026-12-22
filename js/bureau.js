@@ -1,0 +1,161 @@
+/* Ce qui occupe tes journées : l'air du temps, les trois choses du vrai jour, les travaux, les grands projets,
+   et la police, de la jauge qui monte jusqu'aux camionnettes devant la porte. */
+(function (racine) {
+  'use strict';
+  const M = racine.Moteur, I = racine.Images, B = M.police, L = M.chantiers, J = M.temps, D = M.D, R = M.B.REGLES, JOUR = M.ECO.JOUR, rng = Math.random;
+
+  function creer({ etat, el, lier, mettre, pouvoir, arg, duree, manque, agir, bouton, ligne, illustrer, visage, face, segment, compter, decrire, annoncer, nouvelle, sauver }) {
+    const dec = (x, n) => x.toLocaleString('fr-FR', { maximumFractionDigits: n }), signe = (x) => (x > 0 ? '+' : '−') + Math.max(1, Math.abs(Math.round(x))), plus = (x) => signe((x - 1) * 100) + ' %';
+    const jours = (n) => { const k = Math.max(1, Math.round(n)); return `${k.toLocaleString('fr-FR')} jour${k > 1 ? 's' : ''}`; };
+    const bas = (t) => t[0].toLowerCase() + t.slice(1), haut = (t) => t[0].toUpperCase() + t.slice(1), milieu = (m) => bas(M.M[m].nom);
+    // Une phrase suivie d'effets [texte, bon pour toi], refaite seulement quand elle change.
+    function vivant(tag, props) {
+      const e = el(tag, props); let vu;
+      return { e, maj(tete, effets = [], fin = '') { const cle = tete + effets.join('|') + fin; if (cle === vu) return; vu = cle;
+        e.replaceChildren(lier(tete), ...effets.flatMap(([t, bon], i) => [i ? ', ' : '', el('em', { className: bon ? 'bon' : 'mauvais' }, tete || i ? t : haut(t))]), lier(fin)); } };
+    }
+
+    // ---- Aujourd'hui -------------------------------------------------------
+    function effetsAir(a) {
+      const l = Object.keys(a.m).map((m) => [`${milieu(m)} ${plus(a.m[m])}`, a.m[m] > 1]);
+      if (a.clients !== 1) l.push(['clients dans la rue ' + plus(a.clients), a.clients > 1]);
+      if (a.cap !== 1) l.push(['blanchiment ' + plus(a.cap), a.cap > 1]);
+      if (a.expo !== 1) l.push(['chaleur ' + plus(a.expo), a.expo < 1]);
+      if (a.risque !== 1) l.push(['descentes ' + plus(a.risque), a.risque < 1]);
+      if (a.pots !== 1) l.push(['pots-de-vin ' + plus(a.pots), a.pots < 1]);
+      return l;
+    }
+    function jour(majs) {
+      const S = etat(), a = S.air && J.air(S), liste = S.taches.liste; if (!a && !liste.length) return null;
+      const s = el('section', { className: 'bloc' });
+      if (a) {
+        const p = vivant('p'); s.append(el('div', { className: 'air', 'data-aide': 'air' }, el('p', {}, el('b', {}, a.nom + '. '), a.texte), p.e));
+        majs.push(() => { if (S.air) p.maj('', effetsAir(a), `, encore ${jours(S.air.fin - S.jours)}.`); });
+      }
+      if (!liste.length) return s;
+      const fin = el('p', { className: 'doux' });
+      s.append(el('div', { 'data-aide': 'jour' }, el('h2', { className: 'titre' }, 'Trois choses à faire aujourd\'hui'), el('ul', { className: 'taches' }, ...liste.map((x, i) => {
+        const u = el('u'), n = el('small'), b = bouton('Encaisser', agir(() => { const r = J.encaisser(S, i); if (r) { nouvelle(r.tout ? `Tout est fait. Ton dossier maigrit de ${J.REPOS} points.` : `${J.tache(x.id).texte(x.sur)} : payé.`, 'bon'); sauver(); } }));
+        const li = el('li', {}, el('span', {}, J.tache(x.id).texte(x.sur)), el('i', {}, u), n, b.b);
+        majs.push(() => { const v = J.avance(S, x), ok = v >= x.sur && !x.pris; li.className = x.pris ? 'fait' : ''; mettre(n, x.pris ? 'Payé' : `${Math.floor(v)} sur ${x.sur}`); n.hidden = ok; u.style.width = 100 * v / x.sur + '%'; b.b.hidden = !ok; b.maj(`+${arg(J.paie(S))} propres`, true); });
+        return li;
+      })), fin));
+      majs.push(() => mettre(fin, liste.every((x) => x.pris) ? 'Tout est fait. Trois autres t\'attendront après minuit, à ta montre.' : `${arg(J.paie(S))} propres chacune, et dossier −${J.REPOS} si tu fais les trois. Elles changent à minuit, à ta montre.`));
+      return s;
+    }
+
+    // ---- De retour : ce qui s'est passé sans toi ----------------------------
+    function retour(r, fermer) {
+      const b = bouton('C\'est noté', agir(fermer), true); b.maj('', true);
+      return el('section', { className: 'bloc fiche retour' }, el('h2', { className: 'titre' }, 'Pendant ton absence'),
+        el('p', {}, `${duree(r.dt - r.dt % 60 || r.dt)} pour toi, ${r.jours < 1.5 ? 'un jour à peine' : jours(r.jours)} en ville : ${arg(r.sale)} sales et ${arg(r.propre)} propres t'attendaient.`),
+        r.notes.length ? el('ul', { className: 'journal' }, ...r.notes.map((n) => el('li', { className: ['bon', 'mauvais'].includes(n.ton) ? n.ton : '' }, n.texte))) : null, el('div', { className: 'actions gauche' }, b.b));
+    }
+
+    // ---- Travaux et grands projets -----------------------------------------
+    const nomChantier = (S, c) => c.quoi === 'amelio' ? M.nomAffaire(S, M.AFFAIRES.find((a) => a.id === c.id)) : c.quoi === 'zone' ? `${bas(M.gestion.a(c.t).nom)}, ${M.gestion.nomZone(S, +c.id)}` : M.L.projet(c.id).nom;
+    // Qui travaille, sur quoi, et pour combien de temps encore.
+    function travaux(majs) {
+      const p = el('p', { className: 'doux' });
+      majs.push(() => { const S = etat(), l = L.enCours(S), n = L.equipes(S), libres = n - l.length;
+        mettre(p, (l.length ? `En travaux : ${l.map((c) => `${nomChantier(S, c)} (encore ${duree(c.fin - S.t)})`).join(', ')}. ` : '') + (libres > 0 ? (n > 1 ? `${libres} équipe${libres > 1 ? 's' : ''} de travaux sur ${n} attend${libres > 1 ? 'ent' : ''} tes ordres.` : 'Ton équipe de travaux attend tes ordres.') : 'Pour lancer autre chose, il faut qu\'une équipe se libère.')); });
+      return p;
+    }
+    // Le bouton « Améliorer » d'une affaire : prix, durée, et ce qui manque.
+    function ameliorer(a, majs) {
+      const am = bouton('Améliorer +25 %', agir(() => { if (L.ameliorer(etat(), a.id)) sauver(); }), true), k = () => etat().amelio[a.id] || 0, cout = () => M.coutAmelio(etat(), a.id), niveau = () => M.EQ.paliers[k()];
+      am.motif = () => { const S = etat(); return L.trouver(S, 'amelio', a.id) ? 'l\'affaire tourne pendant les travaux' : !L.pretAmelio(S, a.id) ? `il te faut le niveau ${niveau()}` : S.propre < cout() ? manque(cout(), 'propre') : `équipe libre dans ${duree(L.attente(S))}`; };
+      majs.push(() => { const S = etat(), en = L.trouver(S, 'amelio', a.id); am.b.hidden = !M.niv(S, a.id) || !Object.keys(S.facades).length || k() >= M.AMELIO_MAX; if (am.b.hidden) return;
+        if (en) am.maj(`encore ${duree(en.fin - S.t)}`, false, 'En travaux'); else if (!L.pretAmelio(S, a.id)) am.maj(`au niveau ${niveau()}`, false, 'Améliorer +25 %');
+        else am.maj(`${arg(cout())} propres, ${duree(L.minutesAmelio(S, a.id) * 60)} de travaux`, S.propre >= cout() && !L.attente(S), 'Améliorer +25 %'); });
+      return am.b;
+    }
+    const enProjet = () => etat().chantiers.some((c) => c.quoi === 'projet');
+    const projets = { nom: 'Projets', cle: () => String(etat().rang), badge: () => !enProjet() && M.L.PROJETS.some((x) => !etat().projets[x.id] && etat().propre >= L.coutProjet(etat(), x.id)) ? 1 : 0, faire() {
+      const majs = [], s = el('section', { className: 'bloc', 'data-aide': 'projets' }, el('h2', { className: 'titre' }, 'Les grands projets'), el('p', { className: 'intro doux' }, 'Un seul à la fois. Ils avancent en temps réel, même quand tu n\'es pas là, et leur effet dure jusqu\'à la prison ou jusqu\'à ce que tu passes la main.'));
+      M.L.PROJETS.forEach((x) => {
+        const b = bouton('Bâtir', agir(() => { if (L.batir(etat(), x.id)) sauver(); })), sceau = I.sceau(x.id, true), l = illustrer(ligne('', x.nom, b.b), sceau);
+        mettre(l.p, `${x.texte} ${decrire(x.effet)}`); b.motif = () => etat().projets[x.id] ? '' : L.trouver(etat(), 'projet', x.id) ? 'il avance aussi en ton absence' : enProjet() ? 'un seul grand projet à la fois' : manque(L.coutProjet(etat(), x.id), 'propre');
+        majs.push(() => { const S = etat(), en = L.trouver(S, 'projet', x.id), c = L.coutProjet(S, x.id), fait = !!S.projets[x.id]; l.e.classList.toggle('zero', !fait && !en); sceau.style.setProperty('--p', String(fait ? 1 : en ? Math.round(100 - 100 * (en.fin - S.t) / en.duree) / 100 : 0));
+          if (fait) b.maj('effet acquis', false, 'Terminé'); else if (en) b.maj(`encore ${duree(en.fin - S.t)}`, false, 'En chantier'); else b.maj(`${arg(c)} propres, ${x.heures} h`, !enProjet() && S.propre >= c, 'Bâtir'); });
+        s.append(l.e);
+      });
+      return { e: s, maj: () => majs.forEach((f) => f()) };
+    } };
+
+    // ---- La descente -------------------------------------------------------
+    // Ce qu'elle prend, en quelques mots : les montants viennent tout droit des règles.
+    function effetsRafle(e, m) {
+      const S = etat(), l = [];
+      if (e.sale) l.push(['−' + arg(-e.sale), false]);
+      if (e.niveaux) l.push([`${M.nomAffaire(S, M.AFFAIRES.find((a) => a.id === e.niveaux[0]))} −${e.niveaux[1]} niveau${e.niveaux[1] > 1 ? 'x' : ''}`, false]);
+      if (e.ferme) l.push([`${milieu(m)} à l'arrêt ${duree(e.ferme * JOUR)}`, false]);
+      if (e.hommes) l.push([`−${-e.hommes} hommes`, false]);
+      if (e.loyaute) l.push([`loyauté de tous −${-e.loyaute}`, false]);
+      if (e.armes && M.arsenal.armes(S)) l.push(['une arme sur cinq saisie', false]);
+      if (e.dossier) l.push(['dossier\u00a0' + signe(e.dossier * M.mods(S).preuve), false]);
+      if (e.chaleur) l.push(['chaleur\u00a0' + signe(e.chaleur), e.chaleur < 0]);
+      return l;
+    }
+    const cleDescente = () => { const S = etat(), d = S.descente; return d && !S.justice ? ['descente', d.m, d.fin, !!S.contacts.commissaire].join() : ''; };
+    function descente() {
+      const { m, fin } = etat().descente, duree0 = Math.max(1, fin - etat().t), reste = el('span', { 'aria-live': 'off' }), barre = el('i'), tout = vivant('p', { className: 'tout', 'aria-live': 'off' }), majs = [];
+      const boutons = B.parades(etat()).map(({ id, nom, ko }) => {
+        const ok = vivant('span'), motif = el('span'), rate = ko ? el('span', {}, 'Si ça rate, ', el('em', { className: 'mauvais' }, 'ils trouvent tout')) : null;
+        const b = el('button', { type: 'button', clic: agir(() => { const r = B.parer(etat(), id, rng); if (r) { annoncer(r); sauver(); } }) }, el('b', {}, nom), ok.e, rate, motif);
+        majs.push(() => { const S = etat(), c = B.parades(S).find((x) => x.id === id); if (!c) return; const refus = c.refus || (c.cout ? manque(c.cout, 'propre') : '');
+          ok.maj((c.cout ? `${arg(c.cout)} propres. ` : '') + (c.p ? `${Math.round(c.p * 100)} % de chances : ` : ''), effetsRafle(c.ok, m)); pouvoir(b, !refus); motif.hidden = !refus; mettre(motif, refus && haut(refus) + '.'); });
+        return b;
+      });
+      majs.push(() => { const S = etat(), r = Math.max(0, fin - S.t); mettre(reste, duree(r)); barre.style.width = 100 * r / duree0 + '%'; tout.maj('Sans réponse, ils trouvent tout : ', effetsRafle(B.pleine(S, m), m), '.'); });
+      return { e: el('div', { className: 'appel descente' }, face(visage('agent', 48), el('h2', {}, 'Descente dans ', reste), el('p', {}, `Trois camionnettes visent ${milieu(m)}. Choisis ce que tu perds.`)),
+        el('div', { className: 'barre' }, barre), el('div', { className: 'choix', 'aria-live': 'off' }, ...boutons), tout.e), maj: () => majs.forEach((f) => f()) };
+    }
+
+    // ---- L'onglet Police ---------------------------------------------------
+    const styles = () => M.MODES.filter((x) => x.rev !== 1).map((x) => `${x.nom} : revenus ×${dec(x.rev, 2)}, chaleur ×${dec(x.expo, 2)}.`).join(' ');
+    const actifs = (S) => D.MILIEUX.filter((m) => M.niveauMilieu(S, m.id) > 0);
+    function laChaleur(majs) {
+      const S = etat(), ou = el('p', { className: 'intro' }), risque = el('p'), prise = vivant('p', { className: 'doux' }), cache = el('p', { className: 'doux' }), et = bouton('Étouffer l\'affaire', agir(() => { if (B.etouffer(etat())) sauver(); }));
+      et.motif = () => B.attenteEtouffer(etat()) ? `on ne peut pas le redemander avant ${duree(B.attenteEtouffer(etat()))}` : manque(B.coutEtouffer(etat()), 'propre');
+      const parts = el('div', { className: 'parts' }, ...actifs(S).map((m) => {
+        const u = el('u'), n = el('b'), modes = segment(M.MODES.map((x, i) => [i, x.nom]), () => etat().modes[m.id] ?? 1, (v) => { etat().modes[m.id] = v; }, 'Style : ' + m.nom);
+        majs.push(modes.maj, () => { const p = B.part(etat(), m.id); mettre(n, M.ferme(etat(), m.id) ? 'fermé' : dec(p, 0)); u.style.width = Math.min(100, p) + '%'; });
+        return el('div', {}, el('span', {}, m.nom), n, el('i', {}, u), S.rang || S.peines ? modes.e : null);
+      }));
+      majs.push(() => { const S = etat(), c = B.cible(S), r = B.risque(S), souffle = S.calme - S.t, vu = 1 - B.couverture(S);
+        mettre(ou, `${Math.round(S.chaleur)} sur 100, et elle ${Math.abs(c - S.chaleur) < 1 ? 'n\'en bouge plus' : (c > S.chaleur ? 'monte vers ' : 'redescend vers ') + Math.round(c)}.`);
+        mettre(risque, S.descente ? 'Une descente se prépare. Réponds avant la fin du compte à rebours.' : !r ? `Sous ${R.seuil}, personne ne débarque. Tu es tranquille.` : (r < 1 / 365 ? 'À ce niveau, compte moins d\'une descente par an.' : r >= 1 ? 'À 100, ils arrivent tout de suite.' : `À ce niveau, compte une descente tous les ${jours(1 / r)} environ.`) + (souffle > 0 && r < 1 ? ` On te laisse souffler encore ${duree(souffle)}.` : ` Sous ${R.seuil}, aucune.`));
+        risque.className = r > 0.05 ? 'mauvais' : '';
+        const l = actifs(S).map((m) => m.id).sort((x, y) => B.exposition(S, y) - B.exposition(S, x)); if (l.length) prise.maj('Aujourd\'hui, elle te coûterait : ', effetsRafle(B.pleine(S, l[0]), l[0]).filter(([t]) => !t.startsWith('chaleur')), '. L\'argent déjà dépensé ne se saisit pas.');
+        mettre(cache, vu > 0.005 ? `Tes contacts, tes planques et tes choix cachent ${Math.round(vu * 100)} % de ce qui se voit. On ne peut pas en cacher plus des deux tiers.` : vu < -0.005 ? `Tes choix te rendent ${Math.round(-vu * 100)} % plus voyant. Des contacts et des planques aideraient.` : 'Rien ne te cache encore. Des contacts et des planques aideraient.');
+        const w = B.attenteEtouffer(S), k = B.coutEtouffer(S); et.maj(w ? `à nouveau dans ${duree(w)}` : `chaleur −${R.etouffe}, ${arg(k)} propres`, !w && S.chaleur >= 1 && S.propre >= k); });
+      return el('section', { className: 'bloc', 'data-aide': 'chaleur' }, el('h2', { className: 'titre' }, 'La chaleur'), ou, risque, prise.e, el('h3', { className: 'sous' }, 'D\'où elle vient'), etat().rang || etat().peines ? el('p', { className: 'doux' }, styles()) : null, parts, cache, el('div', { className: 'actions gauche' }, et.b));
+    }
+    function leDossier(majs) {
+      const ou = el('p', { className: 'intro' }), ne = bouton('Faire disparaître des pièces', agir(() => { const r = B.nettoyer(etat(), rng); if (r) { annoncer(r); sauver(); } })), greffier = () => etat().contacts.greffier || 0;
+      ne.motif = () => !greffier() ? 'il te faut un greffier dans la poche' : B.attenteNettoyer(etat()) ? `le greffe est surveillé encore ${duree(B.attenteNettoyer(etat()))}` : manque(B.coutNettoyer(etat()), 'propre');
+      const marches = [...M.B.SEUILS, { a: 100, nom: 'Procès', texte: 'Relaxé, tu gardes tout. Condamné, c\'est la prison, et tu y laisses presque tout.' }].map((s) => { const li = el('li', {}, el('b', {}, String(s.a)), el('span', {}, el('strong', {}, s.nom + '. '), s.texte)); majs.push(() => li.classList.toggle('atteint', etat().dossier >= s.a)); return li; });
+      majs.push(() => { const S = etat(), p = B.pente(S), w = B.attenteNettoyer(S), k = B.coutNettoyer(S);
+        mettre(ou, `${Math.round(S.dossier)} sur 100. ` + (p > 0 ? `À cette chaleur, il grossit de ${dec(p, 2)} par jour. Il s'arrête sous ${R.sursis} de chaleur, et maigrit sous ${R.oubli}.` : p < 0 ? `La chaleur est basse : il maigrit de ${dec(-p, 2)} par jour.` : `Il ne bouge pas. Il grossit au-dessus de ${R.sursis} de chaleur, et maigrit sous ${R.oubli}.`));
+        ne.maj(!greffier() ? 'il te faut un greffier' : w ? `à nouveau dans ${duree(w)}` : `dossier −${R.piecesOtees}, ${arg(k)} propres. ${Math.round(B.risqueNettoyer(S) * 100)} % de risque : dossier ${signe(R.pieceRatee * M.mods(S).preuve)}`, !!greffier() && !w && S.dossier >= 1 && S.propre >= k); });
+      return el('section', { className: 'bloc', 'data-aide': 'dossier' }, el('h2', { className: 'titre' }, 'Ton dossier'), ou, el('ol', { className: 'marches' }, ...marches), el('div', { className: 'actions gauche' }, ne.b), el('p', { className: 'doux', style: 'margin-top:.6rem' }, 'Un service rendu fait monter le prix du suivant. On t\'oublie en quelques semaines.'));
+    }
+    function lesContacts(majs) {
+      const s = el('section', { className: 'bloc', 'data-aide': 'contacts' }, el('h2', { className: 'titre' }, 'Les contacts'), el('p', { className: 'intro doux' }, `Chaque niveau cache ${dec(R.parContact * 100, 1)} % de ce qui se voit, jusqu'à ${Math.round(R.maxContacts * 100)} %. En prison, tu en gardes au moins la moitié.`)), l = M.CONTACTS.filter((c) => c.rang <= etat().rang + 1);
+      l.forEach((c) => {
+        const k = bouton('Corrompre', agir(() => { if (M.corrompre(etat(), c.id)) sauver(); })), x = illustrer(ligne('0', c.nom, k.b), visage(c.id)), plein = () => (etat().contacts[c.id] || 0) >= M.plafondContact(etat(), c.id);
+        k.motif = () => c.rang > etat().rang || (etat().contacts[c.id] || 0) >= M.CONTACT_MAX ? '' : plein() ? 'il ne veut pas aller plus vite' : manque(M.coutContact(etat(), c.id), 'propre'); mettre(x.p, `${c.texte} ${M.B.ROLES[c.id]}`);
+        majs.push(() => { const S = etat(), n = S.contacts[c.id] || 0, p = M.coutContact(S, c.id); compter(x.num, n); x.e.classList.toggle('zero', !n);
+          k.maj(c.rang > S.rang ? 'au rang ' + bas(D.RANGS[c.rang].nom) : n >= M.CONTACT_MAX ? 'au maximum' : plein() ? 'la suite au prochain grade' : `niveau ${n + 1}, ${arg(p)} propres`, c.rang <= S.rang && !plein() && S.propre >= p); });
+        s.append(x.e);
+      });
+      if (!l.length) s.append(el('p', {}, 'Personne ne te connaît encore. Monte en grade.'));
+      return s;
+    }
+    const police = { nom: 'Police', badge: () => etat().descente ? 1 : 0, cle: () => [etat().rang, actifs(etat()).length].join(), faire() { const majs = []; return { e: el('div', {}, laChaleur(majs), leDossier(majs), lesContacts(majs)), maj: () => majs.forEach((f) => f()) }; } };
+
+    return { jour, retour, travaux, styles, ameliorer, projets, cleDescente, descente, police, effetsAir };
+  }
+  racine.Bureau = { creer };
+})(window);

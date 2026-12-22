@@ -103,10 +103,10 @@
   function humeur(h, ms) { H.humeur = h; H.finHumeur = maintenant() + ms; }
   const parler = (ms) => { H.finParle = maintenant() + ms; };
   const flaner = (S) => { H.flane = 1; H.but = borne(-70, H.x + un([-1, 1]) * alea(45, 130), 600); };
-  function idees(S) { const l = H.look; return ['pense', 'montre', 'croises', 'hanche', ...(l.tete && !['capuche', 'roi'].includes(l.tete[0]) ? ['chapeau'] : ['front']), ...(S.rang >= 2 ? ['telephone'] : []), ...(l.bouche ? [] : ['fume']), ...(S.chaleur >= 50 ? ['profil', 'front'] : ['compte'])]; }
+  function idees(S) { const l = H.look; return ['pense', 'montre', 'croises', 'hanche', ...(l.tete && !['capuche', 'roi'].includes(l.tete[0]) ? ['chapeau'] : ['front']), ...(S.rang >= 2 ? ['telephone'] : []), ...(l.bouche ? [] : ['fume']), ...(S.chaleur >= 35 ? ['profil', 'front'] : ['compte'])]; }
   const TIENT = { compte: 'billets', fume: 'cigarette', tend: 'sachet' };
   function vivre(c, S, t, dt) {
-    const seul = !S.evenement && !renc && !client && !menuOuvert && !raid;
+    const seul = !S.evenement && !renc && !client && !menuOuvert && !raid && !guet;
     if (H.but !== null) { if (aller(H, H.but, Math.abs(H.but - H.x) > 160 ? 120 : H.flane ? 40 : 76, dt, 1)) { H.but = null; H.flane = 0; H.sens = cote(); } } else H.marche = 0;
     if (seul && !H.marche && !calme.matches) {
       if (t > H.balade) { flaner(S); H.balade = t + alea(50000, 90000); }
@@ -115,11 +115,11 @@
     if (t > H.regard) { H.regard = t + alea(2200, 6500); H.vise = un([0.3, 0.3, 0.7, -0.5, 0]); }
     const enGeste = H.finGeste > t && !H.marche, nom = enGeste ? H.geste : S.evenement ? 'telephone' : H.look.pose || 'poches', regarde = enGeste ? 0 : H.vise - 0.3;
     H.tour += (regarde - H.tour) * Math.min(1, dt * 4);
-    const h = H.finHumeur > t ? H.humeur : S.attaque ? 'colere' : S.chaleur >= 75 || S.dossier >= 70 ? 'inquiet' : S.elan ? 'content' : S.rang >= 4 ? 'fier' : 'calme';
+    const h = H.finHumeur > t ? H.humeur : S.attaque ? 'colere' : S.descente || S.chaleur >= 60 || S.dossier >= 55 ? 'inquiet' : S.clients >= 8 ? 'content' : S.rang >= 4 ? 'fier' : 'calme';
     const tient = H.marche ? null : enGeste && H.tient ? H.tient : nom === 'telephone' ? (S.ville === 'chicago' ? 'combine' : 'telephone') : TIENT[nom] || (nom === 'canne' ? 'canne' : null);
     if (vise === 'heros') anneau(c, H.x, 0.6);
     const p = H.p, avant = p.tour; p.tour = borne(-1, p.tour + H.tour, 1);
-    H.pts = montrer(c, H, 0, 1, nom, t, dt, { humeur: h, parle: H.finParle > t || (S.evenement && Math.sin(t / 900) > 0.2) ? Math.abs(Math.sin(t / 75)) : 0, rx: H.tour, sueur: S.chaleur >= 85, tientD: tient, tientG: null, bouche: nom === 'fume' ? null : H.look.bouche });
+    H.pts = montrer(c, H, 0, 1, nom, t, dt, { humeur: h, parle: H.finParle > t || (S.evenement && Math.sin(t / 900) > 0.2) ? Math.abs(Math.sin(t / 75)) : 0, rx: H.tour, sueur: !!S.descente || S.chaleur >= 75, tientD: tient, tientG: null, bouche: nom === 'fume' ? null : H.look.bouche });
     p.tour = avant;
     if (!calme.matches && t > H.bouffee && (H.look.bouche === 'cigare' || nom === 'fume')) { H.bouffee = t + alea(420, 900); const b = nom === 'fume' ? H.pts.d : H.pts.bouche; particules.push({ type: 'fumee', x: b[0] + H.sens * 5, y: b[1] - 3, vx: alea(-3, 3), vy: -alea(9, 14), t0: t, vie: 2200 }); }
   }
@@ -176,26 +176,26 @@
   }
 
   // ---- Au fond : passants, circulation, police ----------------------------
-  const foule = [], trafic = []; let prochaineVoiture = 0, prochainPassant = 0, raid = null, vol = null, prochainVol = 40000;
+  const foule = [], trafic = []; let prochaineVoiture = 0, prochainPassant = 0, raid = null, guet = false, vol = null, prochainVol = 40000;
   const TEINTES = { marseille: ['#c94f3d', '#e9e2d0', '#3a6ea8', '#7a8a5a', '#4a5560'], chicago: ['#2a2d35', '#5a3626', '#3f5044', '#6a5e48'], miami: ['#ff7f8d', '#5ce0d2', '#f3ead9', '#ffd06b', '#7a6ad0'], tokyo: ['#f1ece0', '#3b3e48', '#9c2334', '#6a7a8c'], neoparis: ['#2b5f9c', '#7a4a90', '#dfe8f4', '#3a4678'] };
   const CLAN = { casta: '#8a5238', anciens: '#cbb8ea', dockers: '#1d66c2' };
   function lesPassants(c, S, t, dt) {
     const total = Object.values(S.affaires).reduce((s, n) => s + n, 0) + 6 * Object.keys(S.facades).length, voulu = 1 + Math.min(5, Math.floor(Math.sqrt(total) / 3));
-    if (foule.length < voulu && t > prochainPassant && !raid) { const s = un([-1, 1]), n = perso(A.passant(numero++, S.ville), s > 0 ? cam - 15 : cam + vue + 15, { v: alea(9, 17), dir: s, y: alea(-25.6, -23) }); if (!foule.length && !vu.rue) { n.x = cam + alea(0.3, 0.9) * vue; } foule.push(n); prochainPassant = t + alea(700, 3800); }
+    if (foule.length < voulu && t > prochainPassant && !raid && !guet) { const s = un([-1, 1]), n = perso(A.passant(numero++, S.ville), s > 0 ? cam - 15 : cam + vue + 15, { v: alea(9, 17), dir: s, y: alea(-25.6, -23) }); if (!foule.length && !vu.rue) { n.x = cam + alea(0.3, 0.9) * vue; } foule.push(n); prochainPassant = t + alea(700, 3800); }
     vu.rue = 1; foule.sort((a, b) => a.y - b.y);
     for (let i = foule.length - 1; i >= 0; i--) { const n = foule[i]; if (n.x < cam - 40 || n.x > cam + vue + 40) foule.splice(i, 1); }
-    foule.forEach((n) => { if (raid) n.v = 46; aller(n, n.x + n.dir * 50, n.v, dt, LOIN * 1.05); if (calme.matches) n.x -= n.dir * 50; montrer(c, n, n.y, LOIN, 'repos', t, dt); });
+    foule.forEach((n) => { if (raid || guet) n.v = raid ? 46 : 30; aller(n, n.x + n.dir * 50, n.v, dt, LOIN * 1.05); if (calme.matches) n.x -= n.dir * 50; montrer(c, n, n.y, LOIN, 'repos', t, dt); });
   }
   function roule(S, o) { const droite = o.droite ?? Math.random() < 0.5; trafic.push({ x: droite ? cam - 50 : cam + vue + 50, dir: droite ? 1 : -1, v: alea(58, 92), k: un(TEINTES[S.ville]), type: 'voiture', ...o }); }
   function laCirculation(c, S, t, dt, voie) {
-    if (voie === 0 && t > prochaineVoiture && !raid && !calme.matches) {
-      prochaineVoiture = t + (S.chaleur >= 60 ? alea(2600, 6000) : alea(3500, 9000)); const miens = ['scooter', 'berline', 'camion', 'blinde'].filter((id) => S.arsenal[id]);
+    if (voie === 0 && t > prochaineVoiture && !raid && !guet && !calme.matches) {
+      prochaineVoiture = t + (S.chaleur >= 45 ? alea(2600, 6000) : alea(3500, 9000)); const miens = ['scooter', 'berline', 'camion', 'blinde'].filter((id) => S.arsenal[id]);
       if (S.attaque && Math.random() < 0.6) roule(S, { k: CLAN[S.attaque.de], v: 34, rival: 1 });
-      else if (S.chaleur >= 60 && Math.random() < 0.45 + (S.chaleur - 60) / 90) roule(S, { k: D.POLICE[S.ville], police: 1, droite: true, v: 44 });
+      else if (S.chaleur >= 35 && Math.random() < 0.15 + (S.chaleur - 35) / 90) roule(S, { k: D.POLICE[S.ville], police: 1, droite: true, v: 44 });
       else if (miens.length && Math.random() < 0.3) roule(S, { type: un(miens) }); else if (Math.random() < 0.18) roule(S, { type: 'scooter' }); else roule(S, { taxi: S.ville === 'tokyo' && Math.random() < 0.35 });
     }
     // une camionnette de fleuriste qui ne vend jamais de fleurs
-    if (voie === 0 && S.dossier >= 50) { c.save(); c.translate(250, -19.4); c.scale(0.56, 0.56); D.vehicule(c, 'camion', S.ville === 'miami' ? 'marseille' : S.ville, 0); texte(c, 'Fleurs', -18, -33, 46, 13, '#4a8a5a'); trait(c, '#2a2d35', 1.2, -40, -52, -40, -66); c.restore(); }
+    if (voie === 0 && S.dossier >= 30) { c.save(); c.translate(250, -19.4); c.scale(0.56, 0.56); D.vehicule(c, 'camion', S.ville === 'miami' ? 'marseille' : S.ville, 0); texte(c, 'Fleurs', -18, -33, 46, 13, '#4a8a5a'); trait(c, '#2a2d35', 1.2, -40, -52, -40, -66); c.restore(); }
     for (let i = trafic.length - 1; i >= 0; i--) {
       const n = trafic[i]; if ((n.dir > 0 ? 1 : 0) !== voie) continue;
       if (n.arret !== undefined) { const d = n.arret - n.x; n.x += Math.max(0, d) * Math.min(1, dt * 2.4); } else n.x += n.dir * n.v * dt;
@@ -205,12 +205,21 @@
       if (n.police) { const b = Math.floor(t / 180) % 2 && !calme.matches; halo(c, b ? '#5a8aff' : '#ff4a3c', n.x, y - 29, 26, 0.75); }
     }
   }
-  // La descente : deux voitures pilent, les agents courent, tout le monde s'écarte.
+  // Avant la descente : deux voitures se garent à côté de toi, gyrophares allumés, et attendent la fin du compte à rebours.
+  const GARE = () => (large ? [-44, 52] : [-52, -114]); // de part et d'autre de toi, là où il y a de la place
+  function garer(S) { GARE().forEach((d) => roule(S, { k: D.POLICE[S.ville], police: 1, droite: true, arret: H.x + d, ...(calme.matches ? { x: H.x + d } : {}) })); }
+  function repartir() { if (calme.matches) trafic.length = 0; trafic.forEach((n) => { if (n.arret !== undefined) { n.arret = undefined; n.v = 70; } }); }
+  function guetter(S) { if (raid || guet === !!S.descente) return; guet = !!S.descente; if (guet) { H.but = null; garer(S); geste('front', 2200, { humeur: 'surpris' }); } else repartir(); }
+  // La descente : les agents courent, tout le monde s'écarte.
   function laDescente(c, S, t, dt) {
-    if (!raid) return; const a = (t - raid.t0) / 1000; if (a > 7) { raid = null; for (let i = trafic.length - 1; i >= 0; i--) if (trafic[i].arret !== undefined) { trafic[i].arret = undefined; trafic[i].v = 70; } return; }
+    if (!raid) return; const a = (t - raid.t0) / 1000; if (a > 7) { raid = null; repartir(); return; }
     if (a > 1.3) raid.agents.forEach((n, i) => { const but = raid.x + 14 + i * 9; aller(n, a > 5.2 ? n.dep : but, 52, dt, LOIN); montrer(c, n, -23.4 + i * 0.4, LOIN * 1.03, 'pointe', t, dt); });
   }
-  function descendre(S) { const t = maintenant(), x = Math.round(borne(0, (H.x + 60) / PAS, 9)) * PAS; raid = { t0: t, x, agents: [0, 1, 2, 3].map((i) => { const d = H.x + (i < 2 ? 34 : 96) + (i % 2) * 8; return perso(A.qui('agent'), d, { dep: d }); }) }; trafic.length = 0; if (!calme.matches) [38, 100].forEach((d) => roule(S, { k: D.POLICE[S.ville], police: 1, droite: true, arret: H.x + d })); geste('enlair', 4200, { humeur: 'surpris' }); H.but = null; }
+  function descendre(S) {
+    const t = maintenant(), g = GARE(), x = Math.round(borne(0, (H.x + (large ? 60 : -60)) / PAS, 9)) * PAS, la = trafic.filter((n) => n.arret !== undefined), ou = la.length > 1 ? la.map((n) => n.arret) : g.map((d) => H.x + d);
+    raid = { t0: t, x, agents: [0, 1, 2, 3].map((i) => { const d = ou[i < 2 ? 0 : 1] - 4 + (i % 2) * 8; return perso(A.qui('agent'), d, { dep: d }); }) };
+    if (la.length < 2) { trafic.length = 0; garer(S); } guet = false; geste('enlair', 4200, { humeur: 'surpris' }); H.but = null;
+  }
 
   // ---- Particules --------------------------------------------------------
   const particules = [];
@@ -232,10 +241,11 @@
   // ---- Ce qui vient de changer dans la partie ------------------------------
   function observer(S) {
     const n = { rang: S.rang, rafles: S.rafles, zones: M.Z.miennes(S), hommes: Object.keys(S.hommes).length, note: S.journal[0], appel: !!S.evenement, attaque: !!S.attaque, justice: S.justice, rue: vu.rue };
-    if (partie !== S) { const neuf = partie; partie = S; vu = n; cam = null; client = renc = raid = null; foule.length = trafic.length = partants.length = particules.length = 0; equipe.clear(); H.x = large ? 30 : 132; H.but = null; H.finGeste = 0; H.sens = cote(); if (neuf) geste('hausse', 1800); return; }
+    if (partie !== S) { const neuf = partie; partie = S; vu = n; cam = null; client = renc = raid = null; guet = false; foule.length = trafic.length = partants.length = particules.length = 0; equipe.clear(); H.x = large ? 30 : 132; H.but = null; H.finGeste = 0; H.sens = cote(); if (neuf) geste('hausse', 1800); return; }
     if (S.justice !== vu.justice) { H.finGeste = 0; H.but = null; cam = null; }
+    if (n.rafles > vu.rafles && !S.justice) descendre(S); else guetter(S);
     if (n.rang > vu.rang) feter(3600);
-    else if (n.rafles > vu.rafles) descendre(S);
+    else if (n.rafles > vu.rafles) { /* les agents sont déjà là */ }
     else if (n.zones > vu.zones) feter(1800);
     else if (n.zones < vu.zones) geste('front', 2600, { humeur: 'triste' });
     else if (n.hommes > vu.hommes) geste('salue', 1500, { humeur: 'content' });
@@ -262,10 +272,10 @@
     if (L.n > 0) voile(c, 0.2 * L.n, () => boite(c, '#070b1e', cam - 2, -260, vue + 4, 320));
     laRencontre(c, S, t, dt); lesClients(c, S, t, dt); vivre(c, S, t, dt); leChien(c, S, t, dt); lesParticules(c, t, dt); c.restore();
     // la police approche : lueurs au ras de la rue, puis le projecteur
-    if (S.chaleur >= 60 || raid) {
-      const force = raid ? 0.5 : (S.chaleur - 60) / 40 * 0.42, alt = !calme.matches && Math.floor(t / (raid ? 260 : 700)) % 2;
+    if (S.chaleur >= 45 || raid || guet) {
+      const force = raid ? 0.5 : Math.max(guet ? 0.32 : 0, (S.chaleur - 45) / 55 * 0.42), alt = !calme.matches && Math.floor(t / (raid ? 260 : guet ? 460 : 700)) % 2;
       [[alt ? W * 0.98 : W * 0.02, '#5082ff'], [alt ? W * 0.02 : W * 0.98, '#ff463c']].forEach(([x, k]) => { const g = c.createRadialGradient(x, sol - 20 * u, 0, x, sol - 20 * u, W * 0.62); g.addColorStop(0, k); g.addColorStop(1, k + '00'); voile(c, force, () => { c.fillStyle = g; c.fillRect(0, 0, W, HT); }); });
-      if (S.chaleur >= 85 && !raid) { const x = W * (0.5 + 0.42 * Math.sin(calme.matches ? 0.8 : t / 2300)); voile(c, 0.13, () => { c.fillStyle = '#fdf6df'; c.beginPath(); c.moveTo(W * 0.9 - 6, 0); c.lineTo(W * 0.9 + 6, 0); c.lineTo(x + 26 * u, sol + 4 * u); c.lineTo(x - 26 * u, sol + 4 * u); c.fill(); }); }
+      if (S.chaleur >= 70 && !raid) { const x = W * (0.5 + 0.42 * Math.sin(calme.matches ? 0.8 : t / 2300)); voile(c, 0.13, () => { c.fillStyle = '#fdf6df'; c.beginPath(); c.moveTo(W * 0.9 - 6, 0); c.lineTo(W * 0.9 + 6, 0); c.lineTo(x + 26 * u, sol + 4 * u); c.lineTo(x - 26 * u, sol + 4 * u); c.fill(); }); }
     }
   }
 

@@ -5,17 +5,17 @@
   const A = typeof module !== 'undefined' && module.exports ? require('./allures.js') : racine.Allures;
   const DUREE = 18, AMI = 3; // secondes devant toi ; caresses avant que le chien reste
 
-  function creer({ revenu, revenuBase, gainDeal, gagner, chauffer, instruire, noter, prix, fidelite, niv, mods }) {
-    const debit = (S) => Math.max(revenuBase(S), 4 * prix(S)); // l'étalon des petits montants, même au tout début
+  function creer({ revenuBase, gainDeal, gagner, chauffer, instruire, noter, prix, fidelite, niv }) {
+    const debit = (S) => Math.max(revenuBase(S), 0.7 * prix(S)); // une seconde de recettes : l'étalon des petits montants, même au tout début
     const loin = (S) => Math.max(S.rang, S.rangMax);
 
     // ---- Gestes : repos = secondes avant de pouvoir recommencer. effet suit les mêmes mots que les choix du jeu.
     const GESTES = [
-      { id: 'caisse', nom: 'Compter la caisse', pose: 'compte', repos: 60, effet: (S) => ({ argent: 3 * debit(S) }), utile: (S) => Object.keys(S.affaires).length > 0, sinon: 'il te faut une première affaire', dits: ['Il manquait un billet. Plus maintenant.', 'Deux fois. Toujours compter deux fois.', 'Quelqu\'un arrondit. C\'est moi, maintenant.'] },
-      { id: 'saluer', nom: 'Saluer le quartier', pose: 'salue', repos: 120, effet: () => ({ elan: [1.5, 30] }), utile: () => true, dits: ['On me répond. C\'est nouveau.', 'Un sourire coûte moins cher qu\'une affiche.', 'Ça va, la famille ?'] },
-      { id: 'discret', nom: 'Faire profil bas', pose: 'profil', repos: 90, effet: () => ({ chaleur: -6 }), utile: (S) => S.chaleur >= 1, sinon: 'personne ne te cherche', dits: ['Moi ? J\'attends le bus.', 'Regarde tes chaussures et respire.', 'Je n\'étais pas là. Je n\'y suis toujours pas.'] },
-      { id: 'equipe', nom: 'Prendre des nouvelles de l\'équipe', pose: 'telephone', rang: 2, repos: 300, effet: () => ({ loyaute: 1 }), utile: (S) => Object.keys(S.hommes).length > 0, sinon: 'tu n\'as pas encore de lieutenant', dits: ['Et ta mère, elle va mieux ?', 'Je voulais juste savoir. Non, rien d\'autre.', 'Mange quelque chose, tu as une voix de réverbère.'] },
-      { id: 'piece', nom: 'Jouer à pile ou face', pose: 'montre', repos: 20, mise: (S) => Math.min(S.sale, 3 * debit(S)), utile: (S) => S.sale >= 1, sinon: 'tes poches sont vides' },
+      { id: 'caisse', nom: 'Compter la caisse', pose: 'compte', repos: 600, effet: (S) => ({ argent: 20 * debit(S) }), utile: (S) => Object.keys(S.affaires).length > 0, sinon: 'il te faut une première affaire', dits: ['Il manquait un billet. Plus maintenant.', 'Deux fois. Toujours compter deux fois.', 'Quelqu\'un arrondit. C\'est moi, maintenant.'] },
+      { id: 'saluer', nom: 'Saluer le quartier', pose: 'salue', repos: 300, effet: () => ({ clients: 5 }), utile: () => true, dits: ['On me répond. C\'est nouveau.', 'Un sourire coûte moins cher qu\'une affiche.', 'Ça va, la famille ?'] },
+      { id: 'discret', nom: 'Faire profil bas', pose: 'profil', repos: 300, effet: () => ({ chaleur: -4 }), utile: (S) => S.chaleur >= 1, sinon: 'personne ne te cherche', dits: ['Moi ? J\'attends le bus.', 'Regarde tes chaussures et respire.', 'Je n\'étais pas là. Je n\'y suis toujours pas.'] },
+      { id: 'equipe', nom: 'Prendre des nouvelles de l\'équipe', pose: 'telephone', rang: 2, repos: 900, effet: () => ({ loyaute: 2 }), utile: (S) => Object.keys(S.hommes).length > 0, sinon: 'tu n\'as pas encore de lieutenant', dits: ['Et ta mère, elle va mieux ?', 'Je voulais juste savoir. Non, rien d\'autre.', 'Mange quelque chose, tu as une voix de réverbère.'] },
+      { id: 'piece', nom: 'Jouer à pile ou face', pose: 'montre', repos: 20, mise: (S) => Math.min(S.sale, 10 * debit(S)), utile: (S) => S.sale >= 1, sinon: 'tes poches sont vides' },
     ];
     const g = (id) => GESTES.find((x) => x.id === id);
     const gestes = (S) => GESTES.filter((x) => (x.rang || 0) <= loin(S));
@@ -26,7 +26,7 @@
       if (e.argent > 0) gagner(S, e.argent); else if (e.argent) S.sale = Math.max(0, S.sale + e.argent);
       if (e.chaleur) chauffer(S, e.chaleur);
       if (e.dossier) instruire(S, e.dossier);
-      if (e.elan) S.elan = { val: e.elan[0], fin: S.t + e.elan[1] };
+      if (e.clients) S.clients += e.clients;
       if (e.loyaute) Object.keys(S.hommes).forEach((h) => fidelite(S, h, e.loyaute));
     }
     const pioche = (l, rng) => l[Math.min(l.length - 1, Math.floor(rng() * l.length))];
@@ -45,18 +45,18 @@
         { nom: 'Le servir tout de suite', pose: 'tend', ok: (S) => ({ argent: 6 * gainDeal(S), r: 'Il n\'a pas recompté. Il n\'a pas eu son train non plus.' }) },
         { nom: 'Doubler le prix', pose: 'pointe', p: 0.5, ok: (S) => ({ argent: 12 * gainDeal(S), r: 'Il a payé. Le manque négocie très mal.' }), ko: () => ({ chaleur: 2, r: 'Il s\'en va en racontant tout, et très fort.' }) }] },
       { id: 'civil', qui: 'civil', nom: 'Un homme et son journal', poids: 2, quand: (S) => S.chaleur >= 15, dit: 'Son journal date de mardi. Ses chaussures sont celles d\'un policier.', choix: [
-        { nom: 'Changer de trottoir', pose: 'profil', ok: () => ({ chaleur: -5, r: 'Il a tourné la page. Toi aussi.' }) },
-        { nom: 'Lui offrir un café', pose: 'tend', p: 0.6, ok: () => ({ chaleur: -12, r: 'Deux sucres. Il a oublié pourquoi il était là.' }), ko: () => ({ chaleur: 6, r: 'Il a gardé le gobelet. Pour les empreintes, il a dit.' }) }] },
+        { nom: 'Changer de trottoir', pose: 'profil', ok: () => ({ chaleur: -3, r: 'Il a tourné la page. Toi aussi.' }) },
+        { nom: 'Lui offrir un café', pose: 'tend', p: 0.6, ok: () => ({ chaleur: -8, r: 'Deux sucres. Il a oublié pourquoi il était là.' }), ko: () => ({ chaleur: 6, r: 'Il a gardé le gobelet. Pour les empreintes, il a dit.' }) }] },
       { id: 'photographe', qui: 'photographe', nom: 'Un photographe', poids: 2, rang: 1, quand: (S) => S.dossier >= 3, dit: 'Il vise la façade derrière toi. Il a surtout toi dans le cadre.', choix: [
-        { nom: 'Racheter la pellicule', pose: 'tend', ok: (S) => ({ argent: -Math.min(S.sale, 6 * debit(S)), dossier: -3, r: 'Trente-six poses, dont trente-quatre de toi. Il en vendait à qui ?' }) },
-        { nom: 'Prendre la pose', pose: 'croises', ok: () => ({ elan: [2, 45], dossier: 1, r: 'De profil, tu as l\'air de quelqu\'un qu\'on ne vole pas.' }) }] },
+        { nom: 'Racheter la pellicule', pose: 'tend', ok: (S) => ({ argent: -Math.min(S.sale, 40 * debit(S)), dossier: -2, r: 'Trente-six poses, dont trente-quatre de toi. Il en vendait à qui ?' }) },
+        { nom: 'Prendre la pose', pose: 'croises', ok: () => ({ clients: 8, dossier: 1, r: 'De profil, tu as l\'air de quelqu\'un qu\'on ne vole pas.' }) }] },
       { id: 'dame', qui: 'dame', nom: 'Une dame et ses courses', poids: 2, dit: 'Quatre étages, et l\'ascenseur est mort avant mon mari.', choix: [
-        { nom: 'Porter ses courses', pose: 'penche', ok: () => ({ chaleur: -4, r: 'Elle dira à tout l\'immeuble que tu es quelqu\'un de bien.' }) }] },
+        { nom: 'Porter ses courses', pose: 'penche', ok: () => ({ chaleur: -3, r: 'Elle dira à tout l\'immeuble que tu es quelqu\'un de bien.' }) }] },
       { id: 'touriste', qui: 'touriste', nom: 'Quelqu\'un d\'égaré', poids: 2, dit: 'Excuse me, the old town? Le guide dit de ne surtout pas s\'arrêter ici.', choix: [
         { nom: 'Montrer le chemin', pose: 'pointe', ok: (S) => ({ argent: 3 * gainDeal(S), r: 'Un pourboire, et une photo de toi dans un album très loin d\'ici.' }) },
         { nom: 'Vendre un plan « officiel »', pose: 'tend', p: 0.7, ok: (S) => ({ argent: 9 * gainDeal(S), r: 'Le plan est faux, mais la rue est belle.' }), ko: () => ({ chaleur: 4, r: 'L\'office du tourisme est juste en face.' }) }] },
       { id: 'musicien', qui: 'musicien', nom: 'Un musicien de rue', poids: 2, dit: 'Je joue juste, je joue fort, et je ne vois jamais rien.', choix: [
-        { nom: 'Mettre un billet dans l\'étui', pose: 'tend', ok: (S) => ({ argent: -Math.min(S.sale, 2 * debit(S)), elan: [1.5, 60], r: 'Les gens s\'arrêtent pour écouter. Certains achètent.' }) },
+        { nom: 'Mettre un billet dans l\'étui', pose: 'tend', ok: (S) => ({ argent: -Math.min(S.sale, 4 * debit(S)), clients: 6, r: 'Les gens s\'arrêtent pour écouter. Certains achètent.' }) },
         { nom: 'Lui demander de jouer plus loin', pose: 'pointe', ok: () => ({ chaleur: -2, r: 'Il a pris la rue d\'à côté. Le silence est revenu, les regards sont partis.' }) }] },
       { id: 'chien', objet: 'chien', nom: 'Un chien sans collier', poids: 3, quand: (S) => S.chien.n < AMI, dit: 'Il te regarde comme si tu étais une saucisse.', choix: [
         { nom: 'Le caresser', pose: 'penche', ok: (S) => ({ chien: 1, r: S.chien.n + 1 >= AMI ? 'Cette fois, il te suit. Tu as un chien.' : 'Il remue la queue, puis repart à ses affaires. Il reviendra.' }) }] },
@@ -68,7 +68,7 @@
       for (const y of l) { x -= y.poids; if (x < 0) { r = y; break; } }
       S.rencontre = { id: r.id, fin: S.t + DUREE, cle: Math.floor(rng() * 1e6) }; S.derniereRencontre = r.id;
     }
-    const suivante = (S, rng) => { S.rencontre = null; S.prochaineRencontre = S.t + 50 + rng() * 40; };
+    const suivante = (S, rng) => { S.rencontre = null; S.prochaineRencontre = S.t + 100 + rng() * 100; };
     // Ce que ferait un choix en ce moment : pour l'écrire sous le bouton avant de cliquer.
     const issue = (S, c, reussi) => (reussi ? c.ok(S) : c.ko(S));
     function repondre(S, i, rng) {
@@ -88,7 +88,7 @@
     function caresser(S, rng) {
       if (!aChien(S) || S.justice) return null;
       if (attente(S, 'chien') > 0) return { texte: '', argent: 0 };
-      S.gestes.chien = S.t + 90;
+      S.gestes.chien = S.t + 240;
       if (rng() < 0.6) { const a = 3 * gainDeal(S); gagner(S, a); return { texte: pioche(['a trouvé un billet. On ne demande pas où.', 'rapporte un portefeuille. Vide, ou presque.', 'a creusé au bon endroit.'], rng), argent: a }; }
       chauffer(S, -2); return { texte: pioche(['fait les yeux doux à la patrouille.', 'grogne sur un imperméable. Il a du flair.', 'se roule par terre. Plus personne ne te regarde.'], rng), argent: 0, chaleur: -2 };
     }
@@ -96,7 +96,7 @@
     // ---- L'allure : ce que tu portes fait monter ce qu'on te donne de la main à la main.
     const PAR_POINT = 0.02;
     const style = (S) => 1 + PAR_POINT * A.allure(S.look);
-    const elan = (S) => (S.elan && S.elan.fin > S.t ? S.elan.val : 1);
+
     const coutObjet = (S, id) => A.objet(id).prix * prix(S);
     // Acheter, puis porter ; recliquer sur ce qu'on porte l'enlève.
     function acheterObjet(S, id) {
@@ -133,22 +133,21 @@
     }
 
     function passer(S, dt, rng) {
-      if (S.elan && S.elan.fin <= S.t) S.elan = null;
+
       if (S.rencontre && S.t >= S.rencontre.fin) suivante(S, rng);
       // Personne dans la rue tant qu'on n'est personne ; et on ne te dérange pas pendant un appel ou une attaque.
       if (!S.rencontre && S.t >= S.prochaineRencontre) { if (!niv(S, 'rue0') && !loin(S) || S.evenement || S.attaque) S.prochaineRencontre = S.t + 10; else croiser(S, rng); }
     }
-    const neuf = () => ({ look: A.depart(), chien: { n: 0, nom: '' }, gestes: {}, elan: null, rencontre: null, derniereRencontre: '', prochaineRencontre: 75, croises: 0 });
+    const neuf = () => ({ look: A.depart(), chien: { n: 0, nom: '' }, gestes: {}, rencontre: null, derniereRencontre: '', prochaineRencontre: 75, croises: 0 });
     // Ce qui vient d'une sauvegarde : on ne garde que ce qui a un sens.
     function valider(S, o) {
-      const num = (x) => Number.isFinite(x) && x >= 0, c = o.chien && typeof o.chien === 'object' ? o.chien : {}, e = o.elan;
+      const num = (x) => Number.isFinite(x) && x >= 0, c = o.chien && typeof o.chien === 'object' ? o.chien : {};
       S.look = A.valider(o.look, S.rangMax);
       S.chien = { n: Number.isInteger(c.n) && c.n >= 0 ? Math.min(AMI, c.n) : 0, nom: typeof c.nom === 'string' ? c.nom.replace(/\s+/g, ' ').trim().slice(0, 14) : '' };
-      S.gestes = Object.fromEntries(Object.entries(S.gestes).filter(([id, t]) => (g(id) || id === 'chien') && num(t) && t <= S.t + 300));
-      S.elan = e && typeof e === 'object' && num(e.fin) && e.fin <= S.t + 120 && e.val > 0 && e.val <= 2 ? { val: e.val, fin: e.fin } : null;
-      S.rencontre = null; S.prochaineRencontre = Math.min(S.prochaineRencontre, S.t + 90);
+      S.gestes = Object.fromEntries(Object.entries(S.gestes).filter(([id, t]) => (g(id) || id === 'chien') && num(t) && t <= S.t + 900));
+      S.rencontre = null; S.prochaineRencontre = Math.min(S.prochaineRencontre, S.t + 200);
     }
-    return { GESTES, RENCONTRES, DUREE, AMI, PAR_POINT, gestes, attente, refus, geste: g, faire, def, issue, croiser, repondre, retenir, aChien, caresser, style, elan, coutObjet, acheterObjet, porter, pensee, parole, passer, neuf, valider };
+    return { GESTES, RENCONTRES, DUREE, AMI, PAR_POINT, gestes, attente, refus, geste: g, faire, def, issue, croiser, repondre, retenir, aChien, caresser, style, coutObjet, acheterObjet, porter, pensee, parole, passer, neuf, valider };
   }
   const X = { creer };
   if (typeof module !== 'undefined' && module.exports) module.exports = X;

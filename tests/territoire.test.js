@@ -23,7 +23,8 @@ test('acheter une zone libre voisine, jamais une zone lointaine ou tenue', () =>
 test('attaquer : victoire prend la zone, défaite coûte des hommes, le clan se fâche', () => {
   const S = base(); Z.donner(S, 6); S.troupes = 60; const i = [...S.zones.keys()].find((k) => S.zones[k].o && !Z.empeche(S, k)), o = S.zones[i].o, rel = S.clans[o].rel;
   assert.ok(Z.attaquer(S, i, oui).reussi); assert.equal(S.zones[i].o, 'moi'); assert.ok(S.troupes < 60 && S.troupes >= 0); assert.ok(S.clans[o].rel < rel); assert.ok(S.chaleur > 0);
-  assert.equal(Z.attaquer(S, i, oui), null); S.t += 30; S.troupes = 10;
+  assert.equal(Z.attaquer(S, i, oui), null); S.troupes = 10;
+  const suivante = [...S.zones.keys()].find((k) => !Z.empeche(S, k)); assert.equal(Z.attaquer(S, suivante, oui), null, 'les hommes soufflent'); S.t += 120;
   const j = [...S.zones.keys()].find((k) => !Z.empeche(S, k)); assert.equal(Z.attaquer(S, j, non).reussi, false); assert.equal(S.troupes, 4);
 });
 
@@ -45,9 +46,9 @@ test('une attaque annoncée se subit ou se repousse, et la dernière zone ne tom
 });
 
 test('le trône demande toute la ville, l\'absence ne coûte aucune zone, la prison fait tout perdre', () => {
-  const S = base(7); S.propre = 1e40; M.decisionsEnAttente(S).forEach((d) => { S.choix[d.cle] = { i: 0, ok: true }; });
+  const S = base(7); S.propre = 1e40; M.decisionsRestantes(S).forEach((d) => { S.choix[d.cle] = { i: 0, ok: true }; }); S.projets = { stade: 1, port: 1, tour: 1 }; [0, 1, 2].forEach((k) => { S.affaires['cyber' + k] = 25; });
   Z.donner(S, 11); assert.equal(M.monter(S), false); Z.donner(S, 12); assert.ok(M.monter(S)); assert.ok(S.conquises.includes('marseille'));
-  S.attaque = { de: 'casta', zone: 3, force: 999, fin: S.t + 5 }; M.absence(S, 9999, non); assert.equal(Z.miennes(S), 12);
+  M.absence(S, 9999, non); assert.equal(Z.miennes(S), 12); S.attaque = { de: 'casta', zone: 3, force: 999, fin: S.t + 5 }; M.absence(S, 9999, non); assert.equal(Z.miennes(S), 11, 'partir n\'arrête pas une attaque déjà lancée'); assert.equal(S.attaque, null);
   S.justice = 'cellule'; assert.equal(Z.miennes(M.purger(S, 'droit', non)), 1);
 });
 
@@ -69,7 +70,7 @@ test('véhicules : effets, plafond, et saisie des seules armes pendant une desce
   const S = base(6); S.propre = 1e40; S.affaires.contrebande0 = 5; const A = M.arsenal, c = M.AFFAIRES.find((a) => a.id === 'contrebande0'), r = M.revenuAffaire(S, c), ch = M.chanceCoup(S, 'coffre');
   assert.equal(Z.aPortee(S, 11), false); assert.ok(A.acheter(S, 'helico', 1)); assert.ok(Z.aPortee(S, 11)); assert.equal(A.acheter(S, 'helico', 1), false);
   assert.ok(A.acheter(S, 'camion', 1)); assert.ok(M.revenuAffaire(S, c) > r); assert.ok(A.acheter(S, 'berline', 1)); assert.ok(M.chanceCoup(S, 'coffre') > ch);
-  S.arsenal.fusils = 10; const T = JSON.parse(JSON.stringify(S)); T.arsenal.fusils = 0; M.rafle(S); M.rafle(T);
+  S.arsenal.fusils = 10; const T = JSON.parse(JSON.stringify(S)); T.arsenal.fusils = 0; M.police.rafle(S); M.police.rafle(T);
   assert.equal(S.arsenal.fusils, 8); assert.equal(S.arsenal.camion, 1); assert.ok(S.dossier > T.dossier);
   const X = M.charger(JSON.stringify({ v: 1, arsenal: { helico: 9, bombe: 3, battes: 'x' } })); assert.deepEqual(X.arsenal, { helico: 1 });
 });

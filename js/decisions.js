@@ -9,7 +9,7 @@
       { q: 'Qui recrutes-tu en premier ?', choix: [
         { nom: 'Des amis d\'enfance', ok: { r: 'Ils ne valent rien au volant, mais ils ne parleront jamais.', preuve: 0.8 } },
         { nom: 'Des durs, sortis hier', p: 0.7, ok: { r: 'La casse n\'a plus de secret pour eux.', m: { casse: 2 } }, ko: { r: 'L\'un d\'eux portait encore son bracelet.', m: { casse: 1.3 }, dossier: 15 } },
-        { nom: 'Des gamins du quartier', ok: { r: 'Ils courent vite. Les voisins te regardent autrement.', m: { rue: 2 }, expo: 1.1 } }] },
+        { nom: 'Les habitués du café', ok: { r: 'Ils connaissent tout le monde. Tout le monde les connaît aussi.', m: { rue: 2 }, expo: 1.1 } }] },
       { q: 'Un témoin a tout vu. Que fais-tu ?', choix: [
         { nom: 'Lui payer des vacances', ok: { r: 'Il envoie une carte postale. Sans signature.', sale: -60 } },
         { nom: 'Lui faire peur', p: 0.5, ok: { r: 'Il a soudain très mauvaise vue.', deal: 1.5 }, ko: { r: 'Il a eu peur, et il est allé le dire.', dossier: 22 } }] },
@@ -27,7 +27,7 @@
         { nom: 'Rester libre', ok: { r: 'Personne ne tient ta laisse.', coup: 1.4 } },
         { nom: 'Le doubler', p: 0.45, ok: { r: 'Tu as son carnet, ses clients et sa voiture.', tout: 1.45 }, ko: { r: 'Il connaissait un inspecteur. Bien.', dossier: 25, sale: -120 } }] },
       { q: 'Que fais-tu des téléphones ?', choix: [
-        { nom: 'On n\'en utilise plus', ok: { r: 'Des gamins à vélo portent les messages.', preuve: 0.75, tout: 0.95 } },
+        { nom: 'On n\'en utilise plus', ok: { r: 'Des coursiers à vélo portent les messages.', preuve: 0.75, tout: 0.95 } },
         { nom: 'On parle en code', ok: { r: '« Le poisson est frais. » Tout le monde a compris.', tout: 1.1, preuve: 1.1 } }] },
     ],
     3: [

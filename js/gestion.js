@@ -5,15 +5,15 @@
   // aime : types de quartier où l'effet est multiplié par 1,5.
   const AMENAGEMENTS = [
     { id: 'vente', nom: 'Point de vente', court: 'vente', aime: ['campus', 'beaux'], effet: 0.05, dit: (x) => `+${x} % de revenus partout` },
-    { id: 'boxe', nom: 'Salle de boxe', court: 'boxe', aime: ['cite'], effet: 0.5, dit: (x) => `${(x / 100).toLocaleString('fr-FR')} homme gratuit par minute, tant que ta réserve est petite` },
+    { id: 'boxe', nom: 'Salle de boxe', court: 'boxe', aime: ['cite'], effet: 0.05, dit: (x) => `un homme gratuit tous les ${Math.round(100 / x)} jours, tant que ta réserve est petite` },
     { id: 'caisse', nom: 'Bureau de change', court: 'change', aime: ['boites'], effet: 0.08, dit: (x) => `+${x} % de capacité de blanchiment` },
-    { id: 'planque', nom: 'Planque', court: 'planque', aime: ['friche'], effet: 0.03, dit: (x) => `chaleur visée −${x}` },
+    { id: 'planque', nom: 'Planque', court: 'planque', aime: ['friche'], effet: 0.025, dit: (x) => `tu te vois ${x} % de moins` },
     { id: 'bastion', nom: 'Bastion', court: 'bastion', aime: [], effet: 0.5, dit: (x) => `+${x} % de défense pour cette zone` },
   ];
-  const NIVEAU_MAX = 3;
+  const NIVEAU_MAX = 3, MINUTES = [20, 90, 300]; // durée des travaux, niveau par niveau
   const LIEUX = { laverie: 0, kebab: 1, barber: 4, snack: 5, lavage: 8, salon: 2, restaurant: 7, galerie: 6, club: 9, fondation: 11 };
 
-  function creer({ revenuBase, payer, ref, noter, instruire, fidelite, gagner, territoire: Z, G, ouvert }) {
+  function creer({ revenuBase, payer, ref, noter, fidelite, gagner, territoire: Z, G, ouvert, chantiers }) {
     const a = (id) => AMENAGEMENTS.find((x) => x.id === id), tenue = (S, i) => !!S.zones[i] && S.zones[i].o === 'moi';
     const type = (i) => G.DEPART[i][0], nomZone = (S, i) => G.carte(S.ville)[i].nom;
     const poste = (S, h) => S.hommes[h] && tenue(S, S.chefs[h]) ? S.chefs[h] : -1;
@@ -25,13 +25,16 @@
     const bonusLieu = (i, id) => a(id).aime.includes(type(i)) ? 1.5 : 1;
     const effetZone = (S, i, id, n) => a(id).effet * n * bonusLieu(i, id) * (chef(S, i) ? 1.5 : 1);
     const total = (S, id) => Object.entries(S.amenages).reduce((s, [i, x]) => s + (x.t === id && tenue(S, i) ? effetZone(S, +i, id, x.n) : 0), 0);
-    const coutAmenager = (S, n) => 40 * ref(S) * 1.8 ** n;
-    // Même type : un niveau de plus. Autre type : on rase et on repart au niveau 1.
+    const coutAmenager = (S, n) => 6 * ref(S) * 1.8 ** n; // en jours de recettes normales
+    const niveau = (S, i, id) => (S.amenages[i] && S.amenages[i].t === id ? S.amenages[i].n : 0);
+    // C'est un chantier : une équipe, du temps, et l'effet à la fin.
     function amenager(S, i, id) {
-      const x = S.amenages[i], n = x && x.t === id ? x.n : 0;
-      if (S.justice || !a(id) || !tenue(S, i) || n >= NIVEAU_MAX || !payer(S, 'propre', coutAmenager(S, n))) return false;
-      S.amenages[i] = { t: id, n: n + 1 }; return true;
+      const n = niveau(S, i, id);
+      if (S.justice || !a(id) || !tenue(S, i) || n >= NIVEAU_MAX || chantiers.trouver(S, 'zone', i) || chantiers.attente(S) > 0 || !payer(S, 'propre', coutAmenager(S, n))) return false;
+      return chantiers.lancer(S, 'zone', i, MINUTES[n], { t: id });
     }
+    // Même type : un niveau de plus. Autre type : on rase et on repart au niveau 1.
+    function livrer(S, i, id) { const n = Math.min(NIVEAU_MAX, niveau(S, i, id) + 1); S.amenages[i] = { t: id, n }; return `${a(id).nom.toLowerCase()} de niveau ${n}, ${nomZone(S, i)}`; }
     const defense = (S, i) => { const x = S.amenages[i]; return (1 + (x && x.t === 'bastion' ? effetZone(S, i, 'bastion', x.n) : 0)) * (chef(S, i) ? 1.4 : 1); };
 
     // Un commerce rapporte plus chez toi, et se fait racketter chez un clan qui n'est pas ton allié.
@@ -41,14 +44,14 @@
     function chute(S, i) { const h = Object.keys(S.chefs).find((x) => S.chefs[x] === i); if (h) { delete S.chefs[h]; if (S.hommes[h]) fidelite(S, h, -15); } }
 
     // ---- Contrats. ref : ce qu'on mesure au départ. tenir : réussi si rien ne casse avant la fin.
-    const clan = (id) => Z.clan(id), petit = (n) => n.replace(/^L/, 'l'), niveaux = (S) => Object.values(S.amenages).reduce((s, x) => s + x.n, 0);
+    const clan = (id) => Z.clan(id), petit = (n) => n.replace(/^L/, 'l'), niveaux = (S) => Object.values(S.amenages).reduce((s, x) => s + x.n, 0) + S.chantiers.filter((c) => c.quoi === 'zone').length;
     const deLa = (id) => ({ casta: 'aux frères Casta', anciens: 'aux Anciens', dockers: 'au clan des Docks' })[id];
     const CONTRATS = {
-      prendre: { duree: 420, gain: { sale: 80 }, cible: true, texte: (S, c) => `Prendre une zone ${deLa(c.cible)}`, ref: (S, c) => [Z.miennes(S), Z.zonesDe(S, c.cible)], fait: (S, c) => Z.miennes(S) > c.ref[0] && Z.zonesDe(S, c.cible) < c.ref[1] },
-      coup: { duree: 480, gain: { sale: 50 }, texte: () => 'Réussir un coup, n\'importe lequel', ref: (S) => [S.coupsReussis], fait: (S, c) => S.coupsReussis > c.ref[0] },
-      chantier: { duree: 300, gain: { hommes: 6 }, texte: () => 'Aménager une zone, ou en améliorer une', ref: (S) => [niveaux(S)], fait: (S, c) => niveaux(S) > c.ref[0] },
-      discret: { duree: 180, gain: { dossier: 12 }, tenir: true, texte: () => 'Garder la chaleur sous 50', possible: (S) => S.chaleur < 45, ref: () => [], casse: (S) => S.chaleur >= 50 },
-      tenir: { duree: 300, gain: { propre: 80 }, tenir: true, texte: () => 'Ne perdre aucune zone', possible: (S) => Z.miennes(S) > 1, ref: (S) => [Z.miennes(S)], casse: (S, c) => Z.miennes(S) < c.ref[0] },
+      prendre: { duree: 2400, gain: { sale: 360 }, cible: true, texte: (S, c) => `Prendre une zone ${deLa(c.cible)}`, ref: (S, c) => [Z.miennes(S), Z.zonesDe(S, c.cible)], fait: (S, c) => Z.miennes(S) > c.ref[0] && Z.zonesDe(S, c.cible) < c.ref[1] },
+      coup: { duree: 1800, gain: { sale: 200 }, texte: () => 'Réussir un coup, n\'importe lequel', ref: (S) => [S.coupsReussis], fait: (S, c) => S.coupsReussis > c.ref[0] },
+      chantier: { duree: 3600, gain: { hommes: 6 }, texte: () => 'Lancer un chantier dans une de tes zones', possible: (S) => Object.keys(S.amenages).length < Z.miennes(S), ref: (S) => [niveaux(S)], fait: (S, c) => niveaux(S) > c.ref[0] },
+      discret: { duree: 900, gain: { dossier: 8 }, tenir: true, texte: () => 'Garder la chaleur sous 50', possible: (S) => S.chaleur < 45, ref: () => [], casse: (S) => S.chaleur >= 50 },
+      tenir: { duree: 1200, gain: { propre: 360 }, tenir: true, texte: () => 'Ne perdre aucune zone', possible: (S) => Z.miennes(S) > 1, ref: (S) => [Z.miennes(S)], casse: (S, c) => Z.miennes(S) < c.ref[0] },
     };
     function offrir(S, rng) {
       const vivants = G.CLANS.map((c) => c.id).filter((id) => Z.zonesDe(S, id)), l = [], ids = Object.keys(CONTRATS).filter((id) => !CONTRATS[id].possible || CONTRATS[id].possible(S));
@@ -58,7 +61,7 @@
         if (CONTRATS[id].cible) { const cibles = vivants.filter((x) => x !== de && !S.clans[x].allie); if (!cibles.length) continue; c.cible = tire(cibles); }
         l.push(c);
       }
-      S.offres = l; S.prochainesOffres = S.t + 240;
+      S.offres = l; S.prochainesOffres = S.t + 1200;
     }
     function accepter(S, k) {
       const c = S.offres[k]; if (S.justice || S.contrat || !c) return false;
@@ -87,9 +90,9 @@
         if (d.tenir ? d.casse(S, c) : d.fait(S, c)) finir(S, !d.tenir); else if (S.t >= c.fin) finir(S, !!d.tenir); }
       if (ouvert(S, 'contrats') && S.t >= S.prochainesOffres) offrir(S, rng);
     }
-    return { a, poste, chef, libres, nommer, rappeler, effetZone, bonusLieu, total, coutAmenager, amenager, defense, lieu, nomLieu, commerces, chute, CONTRATS, offrir, accepter, valider, passer, recrueMax, nomZone, type };
+    return { a, poste, chef, libres, nommer, rappeler, effetZone, bonusLieu, total, coutAmenager, niveau, amenager, livrer, defense, lieu, nomLieu, commerces, chute, CONTRATS, offrir, accepter, valider, passer, recrueMax, nomZone, type };
   }
-  const X = { AMENAGEMENTS, NIVEAU_MAX, LIEUX, creer };
+  const X = { AMENAGEMENTS, NIVEAU_MAX, MINUTES, LIEUX, creer };
   if (typeof module !== 'undefined' && module.exports) module.exports = X;
   else racine.Gestion = X;
 })(typeof window !== 'undefined' ? window : globalThis);

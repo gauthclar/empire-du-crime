@@ -4,7 +4,7 @@ const M = require('../js/moteur.js');
 const oui = () => 0, non = () => 0.999;
 
 function riche(rang) {
-  const S = M.nouveau(); S.rang = rang; S.rangMax = rang; M.Z.donner(S, M.G.BESOIN[rang + 1] || 12); S.sale = S.propre = 1e30;
+  const S = M.nouveau(); S.rang = rang; S.rangMax = rang; S.jours = 1000; M.Z.donner(S, M.G.BESOIN[rang + 1] || 12); S.sale = S.propre = 1e30;
   M.AFFAIRES.filter((a) => a.rang <= rang).forEach((a) => { S.affaires[a.id] = 10; });
   return S;
 }
@@ -24,6 +24,12 @@ test('on peut démarrer : dealer paie la première affaire, qui rapporte', () =>
   assert.ok(M.acheterAffaire(S, 'rue0', 1));
   const avant = S.gagne; M.tick(S, 10, non);
   assert.ok(S.gagne > avant);
+});
+
+test('les clients arrivent à leur rythme : une file vide ne rapporte rien', () => {
+  const S = M.nouveau(); assert.equal(S.clients, M.EQ.clients); let n = 0; while (M.dealer(S)) n++; assert.equal(n, M.EQ.clients);
+  const c = S.sale; assert.equal(M.dealer(S), 0); assert.equal(S.sale, c); const t = M.attenteClient(S); assert.ok(t > 0 && t <= M.EQ.arrivee); M.tick(S, t, non); assert.ok(M.dealer(S) > 0);
+  M.tick(S, 9999, non); assert.equal(S.clients, M.EQ.clients, 'la file a une limite'); S.clients = 20; M.tick(S, 60, non); assert.equal(S.clients, 20, 'les clients en plus ne partent pas');
 });
 
 test('un achat impossible ne change rien', () => {
@@ -64,7 +70,7 @@ test('les prévisions affichées disent vrai et ne modifient rien', () => {
   const proche = (x, y) => assert.ok(Math.abs(x - y) <= Math.abs(y) * 1e-9, x + ' / ' + y);
   let r = M.revenuBase(S); M.acheterAffaire(S, 'rue0', 15); proche(g, M.revenuBase(S) - r);
   const T = JSON.parse(copie); r = M.capacite(T); M.acheterFacade(T, 'laverie', 1); proche(f, M.capacite(T) - r);
-  const U = JSON.parse(copie); r = M.revenuBase(U); M.ameliorer(U, 'rue1'); proche(a, M.revenuBase(U) - r);
+  const U = JSON.parse(copie); r = M.revenuBase(U); assert.ok(M.chantiers.ameliorer(U, 'rue1')); U.t += 1e5; M.chantiers.passer(U); proche(a, M.revenuBase(U) - r);
   const W = JSON.parse(copie); W.sale = 0; proche(att, 1000 / (M.revenu(W) - M.debitBlanchi(W, M.revenu(W))));
   assert.equal(M.attentePour(M.nouveau(), 'propre', 5), Infinity);
 });
@@ -101,10 +107,11 @@ test('une sauvegarde d\'avant les patrons garde ses commerces', () => {
 
 test('la promotion attend que toutes les décisions soient prises', () => {
   const S = riche(0);
-  assert.equal(M.monter(S), false, 'étape pas encore prise en main'); S.affaires.rue0 = 25; S.facades.laverie = 1;
-  assert.ok(M.monter(S)); assert.equal(M.decisionsEnAttente(S).length, 3); S.produits.shit = 1; S.affaires.rue1 = S.affaires.rue2 = 25;
-  assert.equal(M.monter(S), false);
-  toutDecider(S); assert.equal(M.monter(S), false, 'il manque une zone'); M.Z.donner(S, 2); assert.ok(M.monter(S)); assert.equal(S.rang, 2);
+  assert.equal(M.monter(S), false, 'étape pas encore prise en main'); S.affaires.rue0 = 25; S.facades.laverie = 1; S.faits.chantiers = 1;
+  assert.ok(M.monter(S)); assert.equal(M.decisionsRestantes(S).length, 3); assert.equal(M.decisionsEnAttente(S).length, 1, 'une seule tout de suite'); S.produits.shit = 1; S.affaires.rue1 = S.affaires.rue2 = 25;
+  assert.equal(M.monter(S), false); toutDecider(S); M.Z.donner(S, 2); assert.equal(M.monter(S), false, 'les autres décisions arrivent avec les jours');
+  const [suivante] = M.decisionsRestantes(S); assert.equal(M.decider(S, suivante.cle, 0, oui), null); S.jours += suivante.dans; assert.equal(M.decisionsEnAttente(S).length, 1);
+  S.jours += 100; toutDecider(S); S.zones[1].o = ''; assert.equal(M.monter(S), false, 'il manque une zone'); M.Z.donner(S, 2); assert.ok(M.monter(S)); assert.equal(S.rang, 2);
 });
 
 test('une décision agit durablement et ne se prend qu\'une fois', () => {
@@ -133,7 +140,7 @@ test('la prison remet presque tout à zéro mais garde contacts et fidèles', ()
   assert.deepEqual(N.contacts, { agent: 3, greffier: 1 });
   assert.deepEqual(Object.keys(N.hommes), ['momo']); assert.equal(M.Z.miennes(N), 2, 'momo a gardé une zone');
   assert.equal(N.peines, 1); assert.equal(N.dossier, 0); assert.equal(N.justice, null);
-  assert.equal(M.retour(N), 2); assert.equal(N.generation, 1);
+  assert.equal(M.retour(N), M.EQ.retour); assert.ok(M.EQ.retour > 1); assert.equal(N.generation, 1); assert.ok(N.jours >= S.jours + 700, 'deux ans ont passé');
 });
 
 test('plaider coupable garde plus de contacts, être relaxé garde l\'empire', () => {
@@ -150,10 +157,10 @@ test('évasion : réussie elle rend la moitié du grade, ratée elle coûte les 
   assert.equal(b.rang, 0); assert.deepEqual(b.contacts, {});
 });
 
-test('chaleur au maximum : descente, fermeture et trace au dossier', () => {
-  const S = riche(7); S.chaleur = 99.99; M.D.MILIEUX.forEach((m) => { S.modes[m.id] = 2; });
-  const r = M.tick(S, 5, non);
-  assert.ok(r.descente); assert.equal(S.rafles, 1); assert.ok(S.dossier > 0); assert.ok(M.ferme(S, r.descente.milieu));
+test('chaleur au maximum : la descente est annoncée, puis elle ferme un milieu et charge le dossier', () => {
+  const S = riche(7); S.chaleur = 100; M.D.MILIEUX.forEach((m) => { S.modes[m.id] = 2; });
+  assert.equal(M.tick(S, 1, oui).descente, null); assert.ok(S.descente); assert.equal(S.rafles, 0); const { m, fin } = S.descente; S.evenement = null; S.prochainEvt = 1e9;
+  let r = null; while (S.t < fin) r = M.tick(S, 1, non); assert.equal(r.descente.milieu, m); assert.equal(S.rafles, 1); assert.ok(S.dossier > 0); assert.ok(M.ferme(S, m)); assert.equal(S.descente, null);
 });
 
 test('l\'absence rapporte, plafonnée, sans jamais ouvrir de procès', () => {
@@ -174,10 +181,11 @@ test('placement : la mise part sale, revient propre, et un bide marque le dossie
   M.D.PLACEMENTS.forEach((p) => { assert.equal(p.noms.length, M.D.VILLES.length); assert.equal(p.textes.length, 3); assert.ok(p.carton[0] + p.correct[0] < 1); });
   const faire = (rng) => { const S = M.nouveau(); S.sale = 1000; assert.ok(M.placer(S, 'musique', 0.5)); assert.equal(S.sale, 500);
     assert.equal(M.placer(S, 'musique', 0.5), false, 'déjà en cours'); assert.equal(M.placer(S, 'boxe', 0.5), false, 'rang trop bas');
-    M.tick(S, 181, rng); assert.equal(S.placements.length, 0); return S; };
-  const a = faire(oui), b = faire(non);
-  assert.equal(a.propre, 1100); assert.equal(a.cartons, 1); assert.equal(a.dossier, 0);
-  assert.equal(b.propre, 75); assert.ok(b.dossier > 0);
+    const d = M.D.PLACEMENTS[0]; M.tick(S, d.duree - 1, rng); assert.equal(S.placements.length, 1); M.tick(S, 2, rng); assert.equal(S.placements.length, 0); return S; };
+  const a = faire(oui), b = faire(non), d = M.D.PLACEMENTS[0];
+  assert.equal(a.propre, 500 * d.carton[1]); assert.equal(a.cartons, 1); assert.equal(a.dossier, 0);
+  assert.equal(b.propre, 500 * d.bide); assert.ok(b.dossier > 0);
+  const S = M.nouveau(); S.sale = 1e6; const max = M.plafondMise(S, 'musique'); assert.ok(max < 1e4); assert.equal(M.mise(S, 'musique', 1), max); assert.ok(M.placer(S, 'musique', 1)); assert.equal(S.sale, 1e6 - max, 'un rappeur n\'avale pas toute une caisse');
 });
 
 test('marchandise : fournisseur selon le rang, mise en vente là où elle plaît, sans toucher aux autres quartiers', () => {
@@ -193,7 +201,7 @@ test('marchandise : fournisseur selon le rang, mise en vente là où elle plaît
 
 test('vendre du dur partout fait perdre des clients : adapter chaque quartier rapporte plus et chauffe moins', () => {
   const S = riche(5); M.D.PRODUITS.forEach((p) => { S.produits[p.id] = 1; });
-  const mettre = (f) => { M.quartiers(S).forEach((q) => M.vendre(S, q.id, f(q.id))); return [M.revenuBase(S), M.exposition(S, 'rue')]; };
+  const mettre = (f) => { M.quartiers(S).forEach((q) => M.vendre(S, q.id, f(q.id))); return [M.revenuBase(S), M.police.exposition(S, 'rue')]; };
   const mieux = (q) => [...M.D.PRODUITS].sort((x, y) => M.gainQuartier(q, y.id) - M.gainQuartier(q, x.id))[0].id;
   const mixte = mettre(mieux), choix = new Set(Object.values(S.ventes)); assert.ok(choix.size >= 4, [...choix].join());
   for (const p of M.D.PRODUITS) assert.ok(mettre(() => p.id)[0] < mixte[0], p.id);

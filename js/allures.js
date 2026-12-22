@@ -149,6 +149,30 @@
     chimiste: { peau: '#f1cfb0', cheveux: '#3a241a', coiffure: 'boucle', lunettes: 'rondes', haut: ['blouse', '#efece2', '#b4303a', '#5a7a8a'], humeur: 'surpris', visage: 'fin' },
     cuisiniere: { peau: '#7c4a2d', cils: 1, tete: ['toque', '#f1ece0'], haut: ['tablier', '#b4473a', '#f1ece0'], humeur: 'inquiet' },
     barman: { peau: '#a56c43', coiffure: 'chauve', barbe: 'courte', haut: ['gilet', '#3a2a22', '#e0b850', '#f1ece0'], humeur: 'inquiet' },
+    livreur: { peau: '#a56c43', coiffure: 'court', barbe: 'rase', tete: ['casquette', '#2f6fb0', '#f1ece0'], haut: ['chemise', '#5f8fc0', null], humeur: 'surpris' },
+    grandmere: { peau: '#c98d62', cheveux: '#ece8df', coiffure: 'chignon', cils: 1, rides: 1, lunettes: 'rondes', haut: ['cardigan', '#7a8f6a', '#e0b850', '#f7dfe6'], humeur: 'content' },
+    assureur: { peau: '#f1cfb0', cheveux: '#17110f', coiffure: 'plaque', barbe: 'fine', visage: 'fin', ...COSTUME('#5a5f4a', '#d9a93a'), humeur: 'rire' },
+    president: { peau: '#e0ac82', cheveux: '#a9a6a2', coiffure: 'couronne', visage: 'large', carrure: 1.5, haut: ['survet', '#2f6fb0', '#f1ece0'], echarpe: '#e8b13f', humeur: 'inquiet' },
+    facteur: { peau: '#7c4a2d', barbe: 'courte', tete: ['casquette', '#2b4a7a', '#e8c13f'], haut: ['chemise', '#7f9fc0', null], humeur: 'calme' },
+    marin: { peau: '#c98d62', cheveux: '#ece8df', barbe: 'courte', rides: 1, tete: ['bonnet', '#b4303a'], haut: ['marin', '#2a3d60', '#e9e2d0'], humeur: 'surpris' },
+    banquier: { peau: '#f1cfb0', cheveux: '#8d8a84', coiffure: 'raie', lunettes: 'rondes', ...COSTUME('#3f4654', '#2f5148'), pochette: '#f1ece0', humeur: 'calme' },
+    directrice: { peau: '#553222', coiffure: 'chignon', cils: 1, lunettes: 'carrees', boucles: '#e0b850', haut: ['tailleur', '#8a3a2f', '#e0b850', '#f1ece0'], humeur: 'content' },
+    confrere: { peau: '#a56c43', coiffure: 'plaque', barbe: 'bouc', lunettes: 'soleil', chaine: '#e0b850', haut: ['motifs', '#2f8a5a', '#ffe08a'], humeur: 'fier' },
+    greffiere: { peau: '#e0ac82', cheveux: '#a8481f', coiffure: 'queue', cils: 1, taches: 1, lunettes: 'rondes', haut: ['cardigan', '#4a6a72', '#e0b850', '#f1ece0'], humeur: 'inquiet' },
+    temoin: { peau: '#f1cfb0', cheveux: '#6b4226', coiffure: 'court', visage: 'fin', haut: ['tshirt', '#d9c38a', '#5a7a4a'], humeur: 'inquiet' },
+    pompier: { peau: '#e0ac82', cheveux: '#6b4226', barbe: 'moustache', carrure: 1.3, tete: ['police', '#8a2430', '#3a1014'], haut: ['uniforme', '#2a2f42', '#e0b850'], humeur: 'calme' },
+    voyante: { peau: '#c98d62', cheveux: '#17110f', coiffure: 'ondule', cils: 1, levres: '#8f3a55', boucles: '#e0b850', chaine: '#e0b850', tete: ['fichu', '#6a3a8c'], haut: ['cardigan', '#5a2f7c', '#e0b850', '#f1ece0'], humeur: 'calme' },
+    realisatrice: { peau: '#7c4a2d', coiffure: 'afro', cils: 1, lunettes: 'carrees', haut: ['cuir', '#3a2f3c', '#ece6d8'], echarpe: '#b4473a', humeur: 'fier' },
+    impots: { peau: '#f1cfb0', cheveux: '#8d8a84', coiffure: 'raie', lunettes: 'carrees', visage: 'fin', ...COSTUME('#8a8a84', '#5a5f6a'), humeur: 'calme' },
+    promoteur: { peau: '#e0ac82', cheveux: '#17110f', coiffure: 'plaque', lunettes: 'dorees', visage: 'large', carrure: 1.35, ...COSTUME('#b08a5a', '#2f4468'), humeur: 'rire' },
+    arbitre: { peau: '#a56c43', coiffure: 'court', haut: ['survet', '#23242c', '#e8c13f'], humeur: 'inquiet' },
+    taxi: { peau: '#c98d62', cheveux: '#3a241a', barbe: 'moustache', tete: ['gavroche', '#4a4a44'], haut: ['cuir', '#6a4a35', '#ece6d8'], humeur: 'fatigue' },
+    ecrivain: { peau: '#f1cfb0', cheveux: '#a9a6a2', coiffure: 'boucle', barbe: 'longue', lunettes: 'rondes', haut: ['cardigan', '#4a5a4a', '#e0b850', '#efe6d2'], echarpe: '#8a5238', humeur: 'calme' },
+    suisse: { peau: '#f1cfb0', cheveux: '#ece8df', coiffure: 'court', rides: 1, lunettes: 'dorees', ...COSTUME('#2a2d38', '#b4303a'), humeur: 'calme' },
+    cabinet: { peau: '#c98d62', cheveux: '#3a241a', coiffure: 'carre', cils: 1, boucles: '#f1ece0', haut: ['tailleur', '#2f4468', '#e0b850', '#f1ece0'], humeur: 'inquiet' },
+    ingenieure: { peau: '#553222', coiffure: 'tresses', cils: 1, lunettes: 'carrees', haut: ['gilet', '#39536b', '#e0b850', '#f1ece0'], humeur: 'calme' },
+    maire: { peau: '#f1cfb0', cheveux: '#ece8df', coiffure: 'raie', carrure: 1.35, visage: 'large', ...COSTUME('#2a3a5a', '#b4303a'), echarpe: '#3f6fc0', humeur: 'rire' },
+    cardinal: { peau: '#e0ac82', cheveux: '#ece8df', coiffure: 'couronne', rides: 1, haut: ['soutane', '#a8202e', '#e0b850'], chaine: '#e0b850', humeur: 'calme' },
     // gens de la rue
     civil: { peau: '#f1cfb0', cheveux: '#6b4226', barbe: 'moustache', lunettes: 'soleil', haut: ['manteau', '#8a7a5c', null, '#cfc6b0', '#4a4650'], bas: ['pantalon', '#4a4650'], pieds: ['souliers', '#2a1a16'], tete: ['feutre', '#6d5f45'], tientD: 'journal', humeur: 'calme' },
     photographe: { peau: '#e0ac82', cheveux: '#17110f', coiffure: 'court', haut: ['gilet', '#6d6a4a', '#33363f', '#c9c2a8'], bas: ['jean', '#34486a'], pieds: ['bottes', '#3a2618'], tete: ['casquette_dos', '#3a3f4c'], tientD: 'appareil', humeur: 'fier' },
@@ -159,7 +183,10 @@
   };
   // Qui décroche, évènement par évènement ; ceux d'un lieutenant montrent le lieutenant.
   const APPELS = { cousin: 'tante', patrouille: 'guetteur', sac: 'gardien', rival: 'casta', gala: 'cure', douanes: 'dockers', balance: 'avocat', chanteur: 'vedette', journal: 'reportere', tricheur: 'caissiere', expert: 'musee', taupe: 'commissaire',
-    panne: 'inconnu', elections: 'candidat', diner: 'anciens', scooter: 'jeune', coupe: 'client', voisins: 'voisine', overdose: 'guetteur', chimiste: 'chimiste', h_anniversaire: 'cuisiniere', h_arrestation: 'inconnu', h_trahison: 'barman' };
+    panne: 'inconnu', elections: 'candidat', diner: 'anciens', scooter: 'jeune', coupe: 'client', voisins: 'voisine', overdose: 'guetteur', chimiste: 'chimiste', h_anniversaire: 'cuisiniere', h_arrestation: 'inconnu', h_trahison: 'barman',
+    livreur: 'livreur', tisane: 'grandmere', tuyau: 'client', cave: 'gardien', controle: 'guetteur', assureur: 'assureur', maillots: 'president', recommande: 'facteur', filature: 'civil', perroquets: 'marin', banquier: 'banquier', conference: 'directrice', destockage: 'confrere',
+    syndicat: 'guetteur', broyeuse: 'greffiere', campagne: 'temoin', pompiers: 'pompier', voyante: 'voyante', tournage: 'realisatrice', tonnes: 'impots', mariage: 'anciens', the: 'juge', residence: 'promoteur', arbitre: 'arbitre', taxi: 'taxi', memoires: 'ecrivain', demicode: 'suisse',
+    ministre: 'cabinet', sosie: 'client', cameras: 'ingenieure', statue: 'maire', cardinal: 'cardinal', h_mariage: 'commissaire', h_dette: 'caissiere' }; // le sosie, lui, prend ton propre visage
 
   const BAS = { bas: ['pantalon', '#3a3d49'], pieds: ['souliers', '#1f1a1c'] };
   function graine(t) { let h = 2166136261; for (const c of String(t)) h = Math.imul(h ^ c.charCodeAt(0), 16777619); h = Math.imul(h ^ (h >>> 15), 2246822507); h = (h ^ (h >>> 13)) >>> 0; return () => (h = Math.imul(h, 48271) >>> 0 || 1, (h >>> 8) / 16777216); }

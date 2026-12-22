@@ -14,9 +14,9 @@
     function effets(e) {
       const l = [], signe = (x) => (x > 0 ? '+' : '−') + Math.max(1, Math.abs(Math.round(x)));
       if (e.argent) l.push([(e.argent > 0 ? '+' : '−') + arg(Math.abs(e.argent)), e.argent > 0]);
-      if (e.chaleur) l.push(['chaleur\u00a0' + signe(e.chaleur), e.chaleur < 0]);
+      if (e.chaleur) l.push(['chaleur\u00a0' + signe(M.police.chauffe(etat(), e.chaleur)), e.chaleur < 0]);
       if (e.dossier) l.push(['dossier\u00a0' + signe(e.dossier * (e.dossier > 0 ? M.mods(etat()).preuve : 1)), e.dossier < 0]);
-      if (e.elan) l.push([`deals à la main ×${e.elan[0].toLocaleString('fr-FR')} pendant ${duree(e.elan[1])}`, true]);
+      if (e.clients) l.push([`+${e.clients} clients dans la rue`, true]);
       if (e.loyaute) l.push(['loyauté de tous ' + signe(e.loyaute), true]);
       if (e.chien) l.push([etat().chien.n + 1 < V.AMI ? 'il s\'attache à toi' : 'il reste avec toi', true]);
       return l;
@@ -147,7 +147,7 @@
       maj() {
         const S = etat(), nom = (b, t) => { if (b.getAttribute('aria-label') !== t) b.setAttribute('aria-label', t); };
         nom(B.heros, `${S.look.nom || 'Ton personnage'} : que faire ?`); nom(B.chien, `Caresser ${S.chien.nom || 'ton chien'}`); if (S.rencontre) nom(B.rencontre, V.def(S.rencontre.id).nom);
-        if (!ouvert) return; if (ouvert.S !== S || S.justice && !ouvert.mot || menu() && S.evenement || ouvert.qui === 'rencontre' && (!S.rencontre || S.rencontre.cle !== ouvert.cle) || M.H[ouvert.qui] && !S.hommes[ouvert.qui]) { fermer(); return; }
+        if (!ouvert) return; if (ouvert.S !== S || S.justice && !ouvert.mot || menu() && (S.evenement || S.descente) || ouvert.qui === 'rencontre' && (!S.rencontre || S.rencontre.cle !== ouvert.cle) || M.H[ouvert.qui] && !S.hommes[ouvert.qui]) { fermer(); return; }
         ouvert.majs.forEach((f) => f());
       } };
   }

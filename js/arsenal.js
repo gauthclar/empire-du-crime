@@ -35,13 +35,10 @@
       const k = x.max ? 1 : q; if (!(k > 0) || !payer(S, x.max ? 'propre' : 'sale', cout(S, id, k))) return false;
       S.arsenal[id] = n(S, id) + k; return true;
     }
-    // Descente : un cinquième des armes saisi ; rend les points à ajouter au dossier (la pire arme trouvée).
-    function saisie(S) {
-      const pire = Math.max(0, ...ARMES.filter((x) => n(S, x.id)).map((x) => x.trace));
-      ARMES.forEach((x) => { if (n(S, x.id)) S.arsenal[x.id] = Math.floor(n(S, x.id) * 0.8); });
-      return pire;
-    }
-    return { n, nom, puissance, armes, cout, acheter, saisie, recuperation: (S) => 1 - 0.15 * n(S, 'scooter'), pertes: (S) => 1 - 0.12 * n(S, 'blinde'), vole: (S) => n(S, 'helico') > 0, coups: (S) => 0.04 * n(S, 'berline'), contrebande: (S) => 1 + 0.15 * n(S, 'camion') };
+    // Descente : un cinquième des armes saisi, et la pire arme trouvée pèse sur le dossier.
+    const pire = (S) => Math.max(0, ...ARMES.filter((x) => n(S, x.id)).map((x) => x.trace));
+    function saisie(S) { ARMES.forEach((x) => { if (n(S, x.id)) S.arsenal[x.id] = Math.floor(n(S, x.id) * 0.8); }); }
+    return { n, nom, puissance, armes, cout, acheter, pire, saisie, recuperation: (S) => 1 - 0.15 * n(S, 'scooter'), pertes: (S) => 1 - 0.12 * n(S, 'blinde'), vole: (S) => n(S, 'helico') > 0, coups: (S) => 0.04 * n(S, 'berline'), contrebande: (S) => 1 + 0.15 * n(S, 'camion') };
   }
   const X = { ARMES, VEHICULES, creer };
   if (typeof module !== 'undefined' && module.exports) module.exports = X;

@@ -2,7 +2,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const M = require('../js/moteur.js'), G = require('../js/guide.js');
 const id = (S) => (G.conseil(S) || {}).id;
-const TOUS = ['affaires', 'carte', 'produits', 'facades', 'decisions', 'equipe', 'arsenal', 'police', 'dynastie', 'toi', 'carnet'];
+const TOUS = ['affaires', 'carte', 'produits', 'facades', 'decisions', 'equipe', 'arsenal', 'projets', 'police', 'dynastie', 'toi', 'carnet'];
 const onglets = (S) => TOUS.filter((o) => G.ongletVisible(S, o));
 const grade = (S, r) => { S.rang = S.rangMax = r; M.decisionsEnAttente(S).forEach((d) => { S.choix[d.cle] = { i: 0, ok: true }; }); };
 
@@ -17,7 +17,8 @@ test('le premier grade : tout apparaît un élément à la fois, expliqué au bo
   assert.equal(id(S), 'palier'); assert.ok(!G.ongletVisible(S, 'facades')); S.affaires.rue0 = 10;
   assert.equal(id(S), 'lecon-propre'); assert.ok(G.ongletVisible(S, 'facades')); assert.ok(!G.visible(S, 'propre')); G.passer(S, 'lecon-propre');
   assert.equal(id(S), 'laverie'); S.facades.laverie = 1; assert.ok(G.visible(S, 'propre')); assert.ok(!G.ongletVisible(S, 'produits'));
-  assert.equal(id(S), 'amelio'); S.amelio.rue0 = 1;
+  assert.equal(id(S), 'amelio'); S.propre = 1e6; assert.ok(M.chantiers.ameliorer(S, 'rue0')); // lancer les travaux suffit à finir la leçon
+  assert.notEqual(id(S), 'amelio'); S.chantiers = []; S.amelio.rue0 = 1;
   assert.equal(id(S), 'produit'); assert.ok(G.ongletVisible(S, 'produits')); assert.ok(!G.visible(S, 'grade')); S.propre = 1500; assert.ok(M.debloquerProduit(S, 'shit'));
   assert.equal(id(S), 'grade'); assert.ok(G.visible(S, 'grade')); assert.ok(!G.visible(S, 'dossier'));
 });
@@ -26,22 +27,32 @@ test('ensuite, chaque grade n\'enseigne que ce qu\'il ouvre', () => {
   const S = M.nouveau(); S.sale = 1e30; S.affaires.rue0 = 30; S.facades.laverie = 1; S.amelio.rue0 = 1; S.produits.shit = 1; S.ventes.campus = S.ventes.boites = S.ventes.friche = 'shit'; S.croises = 1;
   const suite = (r, l) => { grade(S, r); for (const [nom, faire] of l) { assert.equal(id(S), nom); if (faire) faire(); else G.passer(S, nom); } assert.equal(id(S), undefined, 'rien de plus au grade ' + r); };
   suite(1, [['lecon-dossier'], ['carte', () => M.Z.donner(S, 2)]]);
+  M.temps.journee(S, '2026-01-01', () => 0); suite(1, [['journee']]); // les choses du jour, dès qu'il y en a
   suite(2, [['homme', () => { S.hommes.momo = { loyaute: 60 }; }], ['coup', () => M.lancerCoup(S, 'recette')], ['placement', () => M.placer(S, 'musique', 0.5)]]);
+  S.air = { id: 'greve', fin: 1e9 }; suite(2, [['air']]); // l'air du temps, la première fois qu'il change
   suite(3, [['lecon-clans'], ['armes', () => { S.arsenal.battes = 1; }]]);
   suite(4, [['amenager', () => { S.amenages[0] = { t: 'boxe', n: 1 }; }], ['responsable', () => M.gestion.nommer(S, 'momo', 0)], ['lecon-fournisseurs']]);
   suite(5, [['dynastie'], ['contrat', () => { S.contratsFaits = 1; }]]);
+  suite(6, [['projet', () => { S.projets.stade = 1; }]]);
 });
 
 test('onglets : un ou deux de plus par grade, et rien ne disparaît pour qui est déjà avancé', () => {
   const S = M.nouveau(); S.rang = 1; assert.deepEqual(onglets(S), ['affaires', 'carte', 'produits', 'facades', 'decisions', 'toi', 'carnet']);
-  S.rang = S.rangMax = 2; assert.ok(G.ongletVisible(S, 'equipe')); assert.ok(!G.ongletVisible(S, 'arsenal')); S.rangMax = 5; S.rang = 0; assert.deepEqual(onglets(S), TOUS);
-  const V = M.charger(JSON.stringify({ v: 1, rang: 5, rangMax: 5 })); assert.deepEqual(onglets(V), TOUS); G.conseil(V); assert.equal(V.aides['lecon-chaleur'], 2);
+  S.rang = S.rangMax = 2; assert.ok(G.ongletVisible(S, 'equipe')); assert.ok(!G.ongletVisible(S, 'arsenal')); S.rangMax = 5; S.rang = 0; assert.deepEqual(onglets(S), TOUS.filter((o) => o !== 'projets')); S.rangMax = 6; assert.deepEqual(onglets(S), TOUS);
+  const V = M.charger(JSON.stringify({ v: 1, rang: 6, rangMax: 6 })); assert.deepEqual(onglets(V), TOUS); G.conseil(V); assert.equal(V.aides['lecon-chaleur'], 2);
 });
 
 test('une alerte passe devant une seule fois, puis rend la main', () => {
   const S = M.nouveau(); id(S); S.chaleur = 60;
   assert.equal(id(S), 'chaleur'); assert.ok(G.ongletVisible(S, 'police')); S.chaleur = 10; assert.equal(id(S), 'deal');
   S.chaleur = 60; assert.equal(id(S), 'deal');
+});
+
+test('une descente prévient avant tout le reste, et montre la police à qui ne la connaissait pas', () => {
+  const S = M.nouveau(); S.affaires.rue0 = 20; S.evenement = { id: 'scooter' }; assert.equal(id(S), 'appel'); assert.ok(!G.ongletVisible(S, 'police'));
+  M.police.annoncer(S, () => 0); assert.equal(id(S), 'descente'); assert.equal(G.ALERTES.find((x) => x.id === 'descente').cible, 'appel');
+  assert.ok(M.police.parer(S, 'vider', () => 0)); assert.notEqual(id(S), 'descente'); assert.ok(G.ongletVisible(S, 'police'));
+  const T = M.nouveau(); T.affaires.rue0 = 20; M.police.annoncer(T, () => 0); assert.ok(M.police.parer(T, 'nier', () => 0)); assert.equal(T.dossier, 0); assert.equal(T.chaleur, 0); assert.ok(G.ongletVisible(T, 'police'), 'même parée sans trace');
 });
 
 test('passer, couper, et se souvenir après la sauvegarde ou la prison', () => {
@@ -60,5 +71,5 @@ test('le personnage : présenté une fois aux anciennes parties, et son onglet s
 
 test('un conseil vise toujours un onglet déjà ouvert', () => {
   const S = M.nouveau(); S.gagne = 100; S.affaires.rue0 = 10; S.facades.laverie = 1; S.amelio.rue0 = 1;
-  for (let r = 0; r <= 5; r++) { S.rang = S.rangMax = r; for (let k = 0; k < 20; k++) { const c = G.conseil(S); if (!c) break; if (c.onglet) assert.ok(G.ongletVisible(S, c.onglet), r + ' ' + c.id); G.passer(S, c.id); } }
+  for (let r = 0; r <= 8; r++) { S.rang = S.rangMax = r; for (let k = 0; k < 20; k++) { const c = G.conseil(S); if (!c) break; if (c.onglet) assert.ok(G.ongletVisible(S, c.onglet), r + ' ' + c.id); G.passer(S, c.id); } }
 });

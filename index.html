@@ -6,7 +6,7 @@
 <title>Empire du crime</title>
 <meta name="description" content="Un jeu de gestion : commence petit dealer, conquiers la ville, finis parrain. Ou en prison.">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%2311404f'/%3E%3Cpath d='M4 19h24v3H4zM9 19l2-10q5 3 10 0l2 10z' fill='%23f2b84b'/%3E%3C/svg%3E">
-<link rel="stylesheet" href="style.css?v=14">
+<link rel="stylesheet" href="style.css?v=15">
 </head>
 <body>
 <main id="jeu">
@@ -15,6 +15,7 @@
     <header id="affiche">
       <h1 id="rang"></h1>
       <p id="lieu"></p>
+      <p id="air" hidden></p>
       <p id="sale"></p>
       <p id="debit"></p>
       <p id="propre"></p>
@@ -27,10 +28,10 @@
     <div id="appel" aria-live="polite"></div>
     <footer id="pied">
       <div class="jauges">
-        <div class="jauge" id="j-chaleur"><span>Chaleur</span><b></b><i><u></u></i></div>
-        <div class="jauge" id="j-dossier"><span>Dossier</span><b></b><i><u></u></i></div>
+        <div class="jauge" id="j-chaleur"><span>Chaleur</span><b></b><i><u></u><s style="left:35%"></s></i></div>
+        <div class="jauge" id="j-dossier"><span>Dossier</span><b></b><i><u></u><s style="left:30%"></s><s style="left:55%"></s><s style="left:80%"></s></i></div>
       </div>
-      <button id="deal" type="button"></button>
+      <button id="deal" type="button"><span></span><small><i aria-hidden="true"></i><span></span></small></button>
     </footer>
   </section>
   <section id="panneau" aria-label="Ton empire">
@@ -41,23 +42,27 @@
   </section>
 </main>
 <noscript>Ce jeu a besoin de JavaScript.</noscript>
-<script src="js/donnees.js?v=14"></script>
-<script src="js/decisions.js?v=14"></script>
-<script src="js/economie.js?v=14"></script>
-<script src="js/allures.js?v=14"></script>
-<script src="js/vie.js?v=14"></script>
-<script src="js/personnes.js?v=14"></script>
-<script src="js/territoire.js?v=14"></script>
-<script src="js/arsenal.js?v=14"></script>
-<script src="js/gestion.js?v=14"></script>
-<script src="js/moteur.js?v=14"></script>
-<script src="js/guide.js?v=14"></script>
-<script src="js/personnages.js?v=14"></script>
-<script src="js/decor.js?v=14"></script>
-<script src="js/images.js?v=14"></script>
-<script src="js/scene.js?v=14"></script>
-<script src="js/rue.js?v=14"></script>
-<script src="js/toi.js?v=14"></script>
-<script src="js/ui.js?v=14"></script>
+<script src="js/donnees.js?v=15"></script>
+<script src="js/decisions.js?v=15"></script>
+<script src="js/economie.js?v=15"></script>
+<script src="js/allures.js?v=15"></script>
+<script src="js/vie.js?v=15"></script>
+<script src="js/personnes.js?v=15"></script>
+<script src="js/territoire.js?v=15"></script>
+<script src="js/arsenal.js?v=15"></script>
+<script src="js/gestion.js?v=15"></script>
+<script src="js/police.js?v=15"></script>
+<script src="js/chantiers.js?v=15"></script>
+<script src="js/calendrier.js?v=15"></script>
+<script src="js/moteur.js?v=15"></script>
+<script src="js/guide.js?v=15"></script>
+<script src="js/personnages.js?v=15"></script>
+<script src="js/decor.js?v=15"></script>
+<script src="js/images.js?v=15"></script>
+<script src="js/scene.js?v=15"></script>
+<script src="js/rue.js?v=15"></script>
+<script src="js/toi.js?v=15"></script>
+<script src="js/bureau.js?v=15"></script>
+<script src="js/ui.js?v=15"></script>
 </body>
 </html>

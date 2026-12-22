@@ -103,11 +103,11 @@
     function attaquer(S, i, rng) {
       if (S.justice || !S.zones[i] || empeche(S, i) || S.troupes < 1 || S.pretAttaque > S.t) return null;
       const z = S.zones[i], nom = carte(S.ville)[i].nom, p = chance(S, i), avant = z.o, n = S.troupes, x = risque(S, i);
-      S.pretAttaque = S.t + 20 * arsenal.recuperation(S); chauffer(S, x.chaleur); if (avant) instruire(S, 1);
+      S.pretAttaque = S.t + 120 * arsenal.recuperation(S); chauffer(S, x.chaleur); if (avant) instruire(S, 1);
       if (avant) S.clans[avant].rel = Math.max(-100, S.clans[avant].rel - x.relations);
       if (rng() < p) {
         const reste = Math.max(1, Math.round(n - (n * 0.5 * (1 - p) + 0.25 * Math.min(z.f, n)) * arsenal.pertes(S))), garnison = Math.max(1, Math.ceil(reste / 3));
-        z.o = 'moi'; z.f = garnison; S.troupes = reste - garnison;
+        z.o = 'moi'; z.f = garnison; S.troupes = reste - garnison; S.faits.zones++;
         if (S.attaque && S.attaque.zone === i) S.attaque = null;
         if (avant && !zonesDe(S, avant)) noter(S, `${clan(avant).nom} n'ont plus rien. La ville retient la leçon.`, 'bon');
         return { reussi: true, texte: `${nom} est à toi. ${n - reste} hommes perdus.` };
@@ -124,12 +124,13 @@
     const coutZone = (S) => ECO.ZONE * prix(S) * 1.7 ** (miennes(S) - 1);
     function racheter(S, i) {
       if (S.justice || !S.zones[i] || S.zones[i].o || !aPortee(S, i) || !payer(S, 'sale', coutZone(S))) return null;
-      S.zones[i] = { o: 'moi', f: Math.max(1, Math.floor(S.zones[i].f / 2)) };
+      S.zones[i] = { o: 'moi', f: Math.max(1, Math.floor(S.zones[i].f / 2)) }; S.faits.zones++;
       return { reussi: true, texte: `${carte(S.ville)[i].nom} passe sous ta protection, sans un coup de feu.` };
     }
 
     // ---- Diplomatie
-    const COUTS = { cadeau: 10, treve: 25, alliance: 80, absorber: 300, rompre: 0 }; // en secondes de recettes normales
+    const COUTS = { cadeau: 1, treve: 3, alliance: 12, absorber: 40, rompre: 0 }; // en jours de recettes normales
+    const TREVE = 45; // minutes
     const coutDiplo = (S, geste) => COUTS[geste] * ref(S);
     function refusDiplo(S, id, geste) {
       const c = S.clans[id], a = allie(S);
@@ -143,8 +144,8 @@
     function negocierClan(S, id, geste) {
       if (S.justice || !estClan(id) || COUTS[geste] === undefined || refusDiplo(S, id, geste) || !payer(S, 'sale', coutDiplo(S, geste))) return null;
       const c = S.clans[id], nom = clan(id).nom, bouge = (x) => { c.rel = Math.max(-100, Math.min(100, c.rel + x)); };
-      if (geste === 'cadeau') { bouge(id === 'anciens' ? 18 : 12); c.pret = S.t + 20; return { reussi: true, texte: `${nom} ont reçu ton cadeau. Relations à ${Math.round(c.rel)}.` }; }
-      if (geste === 'treve') { c.treve = S.t + 480; if (S.attaque && S.attaque.de === id) S.attaque = null; return { reussi: true, texte: `Trêve de huit minutes avec ${nom.replace(/^L/, 'l')}.` }; }
+      if (geste === 'cadeau') { bouge(id === 'anciens' ? 18 : 12); c.pret = S.t + 300; S.faits.cadeaux++; return { reussi: true, texte: `${nom} ont reçu ton cadeau. Relations à ${Math.round(c.rel)}.` }; }
+      if (geste === 'treve') { c.treve = S.t + TREVE * 60; if (S.attaque && S.attaque.de === id) S.attaque = null; return { reussi: true, texte: `Trêve de ${TREVE} minutes avec ${nom.replace(/^L/, 'l')}.` }; }
       if (geste === 'alliance') { c.allie = 1; if (S.attaque && S.attaque.de === id) S.attaque = null; return { reussi: true, texte: `${nom} sont tes alliés. Leurs zones comptent avec les tiennes.` }; }
       if (geste === 'absorber') { S.zones.forEach((z) => { if (z.o === id) { z.o = 'moi'; z.f = Math.max(1, Math.round(z.f / 2)); } }); c.allie = 0; return { reussi: true, texte: `${nom} rejoignent ta famille. Leurs zones sont à toi.` }; }
       const trahison = c.allie; c.allie = 0; c.treve = 0; bouge(trahison ? -70 : -35);
@@ -155,10 +156,10 @@
     // ---- Le temps qui passe
     const plafond = (S) => 10 + 3 * S.rang;
     function passer(S, dt, rng) {
-      S.zones.forEach((z) => { if (estClan(z.o) && z.f < plafond(S)) z.f = Math.min(plafond(S), z.f + dt / 90); });
+      S.zones.forEach((z) => { if (estClan(z.o) && z.f < plafond(S)) z.f = Math.min(plafond(S), z.f + dt / 300); });
       if (S.attaque && S.attaque.fin <= S.t) subir(S, rng);
       if (S.t < S.prochainRaid) return;
-      S.prochainRaid = S.t + 150 + rng() * 150;
+      S.prochainRaid = S.t + 420 + rng() * 480;
       if (S.attaque || S.rang < 3) return;
       const c = CLANS[Math.min(2, Math.floor(rng() * 3))], e = S.clans[c.id];
       if (e.allie || !zonesDe(S, c.id)) return;
@@ -166,8 +167,8 @@
       const chezMoi = cibles.filter((i) => S.zones[i].o === 'moi'), libres = cibles.filter((i) => !S.zones[i].o);
       if (miennes(S) > 1 && chezMoi.length && e.rel < 30 && !enTreve(S, c.id) && rng() < Math.max(0.1, (0.25 - e.rel / 300) * c.ardeur)) {
         const zone = chezMoi[Math.min(chezMoi.length - 1, Math.floor(rng() * chezMoi.length))];
-        S.attaque = { de: c.id, zone, force: Math.round((3 + 2 * S.rang) * (0.6 + 0.8 * rng())), fin: S.t + 60 };
-        noter(S, `${c.nom} marchent sur ${carte(S.ville)[zone].nom}. Tu as une minute pour réagir.`, 'mauvais');
+        S.attaque = { de: c.id, zone, force: Math.round((3 + 2 * S.rang) * (0.6 + 0.8 * rng())), fin: S.t + 120 };
+        noter(S, `${c.nom} marchent sur ${carte(S.ville)[zone].nom}. Tu as deux minutes pour réagir.`, 'mauvais');
       } else if (libres.length && rng() < 0.12) {
         const i = libres[0]; S.zones[i] = { o: c.id, f: Math.round(plafond(S) / 2) };
         noter(S, `${c.nom} ont pris ${carte(S.ville)[i].nom}.`, 'mauvais');
@@ -192,7 +193,7 @@
       const a = o.attaque; if (ok && a && estClan(a.de) && S.zones[a.zone] && Number.isFinite(a.force) && Number.isFinite(a.fin)) S.attaque = { de: a.de, zone: a.zone, force: a.force, fin: a.fin };
     }
     return { clan, miennes, allie, controlees, zonesDe, types, aPortee, enTreve, effectif, solde, multiplicateur, coutHommes, engager, renfortAllie, force, chance, risque, empeche, attaquer, deplacer,
-      coutZone, racheter, coutDiplo, refusDiplo, negocierClan, passer, chanceTenir, donner, valider };
+      coutZone, racheter, TREVE, coutDiplo, refusDiplo, negocierClan, passer, subir, chanceTenir, donner, valider };
   }
   const X = { CLANS, NOMS, BESOIN, DEPART, carte, zonesDepart, clansDepart, creer };
   if (typeof module !== 'undefined' && module.exports) module.exports = X;
