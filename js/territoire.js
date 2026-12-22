@@ -97,11 +97,14 @@
       if (o && enTreve(S, o)) return 'Une trêve est en cours avec ce clan.';
       return '';
     }
+    // Ce que coûte une attaque : les hommes perdus si elle rate, et le reste dans tous les cas.
+    const apresDefaite = (S, n) => Math.floor(n * (1 - 0.55 * arsenal.pertes(S)));
+    const risque = (S, i) => ({ perdus: S.troupes - apresDefaite(S, S.troupes), chaleur: S.zones[i].o ? 7 : 3, relations: S.zones[i].o ? 20 : 0 });
     function attaquer(S, i, rng) {
       if (S.justice || !S.zones[i] || empeche(S, i) || S.troupes < 1 || S.pretAttaque > S.t) return null;
-      const z = S.zones[i], nom = carte(S.ville)[i].nom, p = chance(S, i), avant = z.o, n = S.troupes;
-      S.pretAttaque = S.t + 20 * arsenal.recuperation(S); chauffer(S, avant ? 7 : 3); if (avant) instruire(S, 1);
-      if (avant) S.clans[avant].rel = Math.max(-100, S.clans[avant].rel - 20);
+      const z = S.zones[i], nom = carte(S.ville)[i].nom, p = chance(S, i), avant = z.o, n = S.troupes, x = risque(S, i);
+      S.pretAttaque = S.t + 20 * arsenal.recuperation(S); chauffer(S, x.chaleur); if (avant) instruire(S, 1);
+      if (avant) S.clans[avant].rel = Math.max(-100, S.clans[avant].rel - x.relations);
       if (rng() < p) {
         const reste = Math.max(1, Math.round(n - (n * 0.5 * (1 - p) + 0.25 * Math.min(z.f, n)) * arsenal.pertes(S))), garnison = Math.max(1, Math.ceil(reste / 3));
         z.o = 'moi'; z.f = garnison; S.troupes = reste - garnison;
@@ -109,7 +112,7 @@
         if (avant && !zonesDe(S, avant)) noter(S, `${clan(avant).nom} n'ont plus rien. La ville retient la leçon.`, 'bon');
         return { reussi: true, texte: `${nom} est à toi. ${n - reste} hommes perdus.` };
       }
-      S.troupes = Math.floor(n * (1 - 0.55 * arsenal.pertes(S))); z.f = Math.max(1, Math.round(z.f * 0.7));
+      S.troupes = apresDefaite(S, n); z.f = Math.max(1, Math.round(z.f * 0.7));
       return { reussi: false, texte: `Repoussés à ${nom}. ${n - S.troupes} hommes perdus, mais en face aussi, ça saigne.` };
     }
     // n > 0 : de la réserve vers la zone ; n < 0 : l'inverse, en laissant toujours un homme.
@@ -188,7 +191,7 @@
       S.clans = c; S.attaque = null;
       const a = o.attaque; if (ok && a && estClan(a.de) && S.zones[a.zone] && Number.isFinite(a.force) && Number.isFinite(a.fin)) S.attaque = { de: a.de, zone: a.zone, force: a.force, fin: a.fin };
     }
-    return { clan, miennes, allie, controlees, zonesDe, types, aPortee, enTreve, effectif, solde, multiplicateur, coutHommes, engager, renfortAllie, force, chance, empeche, attaquer, deplacer,
+    return { clan, miennes, allie, controlees, zonesDe, types, aPortee, enTreve, effectif, solde, multiplicateur, coutHommes, engager, renfortAllie, force, chance, risque, empeche, attaquer, deplacer,
       coutZone, racheter, coutDiplo, refusDiplo, negocierClan, passer, chanceTenir, donner, valider };
   }
   const X = { CLANS, NOMS, BESOIN, DEPART, carte, zonesDepart, clansDepart, creer };

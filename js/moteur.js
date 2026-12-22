@@ -16,7 +16,7 @@
     paliers: [10, 25, 50, 100], bonusPalier: 0.25, niveauMax: 100, // chaque palier et chaque amélioration ajoutent 25 %
     commission: 0.35, perteRafle: 0.3,
     absenceHeures: 4, absencePart: 0.15,
-    heritageSeuil: 1e7, heritageExp: 0.3, heritageBonus: 0.01, rangHeritage: 5,
+    heritageSeuil: 1e7, heritageExp: 0.3, heritageBonus: 0.01, rangHeritage: 5, pecule: 10000, // pecule : le trafic au parloir, en francs
   };
   const MODES = [
     { nom: 'Discret', rev: 0.6, expo: 0.35 },
@@ -104,10 +104,17 @@
     return { reussi: ok, texte: e.r };
   }
   function fidelite(S, h, x) { S.hommes[h].loyaute = Math.max(0, Math.min(100, S.hommes[h].loyaute + x)); }
-  function immediat(S, e) {
+  // Ce que vaut un effet en ce moment : sert à l'annoncer avant le choix, puis à l'appliquer.
+  function bilan(S, e) {
     const r = revenuBase(S) + 5;
-    if (e.sale > 0) gagner(S, e.sale * r); else if (e.sale) S.sale = Math.max(0, S.sale + e.sale * r);
-    if (e.propre) S.propre = Math.max(0, S.propre + e.propre * r * 0.4);
+    return { sale: (e.sale || 0) * r, propre: (e.propre || 0) * r * 0.4, chaleur: e.chaleur || 0, dossier: (e.dossier || 0) * (e.dossier > 0 ? mods(S).preuve : 1) };
+  }
+  // Au téléphone, une erreur laisse toujours une trace au dossier.
+  const echec = (c) => ({ ...c.ko, dossier: (c.ko.dossier || 0) + Math.max(6, (c.ko.chaleur || 0) * 0.6) });
+  function immediat(S, e) {
+    const v = bilan(S, e);
+    if (v.sale > 0) gagner(S, v.sale); else if (v.sale) S.sale = Math.max(0, S.sale + v.sale);
+    if (v.propre) S.propre = Math.max(0, S.propre + v.propre);
     if (e.chaleur) chauffer(S, e.chaleur);
     if (e.dossier) instruire(S, e.dossier);
   }
@@ -164,13 +171,13 @@
     if (id === 'allies' || id === 'droit') N.bonusPeine = id;
     appliquerCarnet(N);
     if (evade) { N.rang = Math.max(N.rang, Math.floor(S.rang / 2)); amorcer(N); }
-    if (id === 'trafic') { N.rang = Math.max(N.rang, S.rang > 0 ? 1 : 0); N.sale = Math.max(N.sale, 10000 * prix(N)); }
+    if (id === 'trafic') { N.rang = Math.max(N.rang, S.rang > 0 ? 1 : 0); N.sale = Math.max(N.sale, EQ.pecule * prix(N)); }
     noter(N, evade ? 'Le tunnel débouche derrière la boulangerie. Tu es libre, et tu as faim.'
       : id === 'evasion' ? 'Le tunnel débouchait dans le bureau du directeur. Tes contacts ne répondent plus.'
         : 'Libre. Il ne te reste presque rien, sauf quelques numéros que tu connais par cœur.', evade || id !== 'evasion' ? 'bon' : 'mauvais');
     return N;
   }
-  // La ville se souvient de toi : revenus x3 tant que tu n'as pas retrouvé ton ancien grade.
+  // La ville se souvient de toi : revenus x2 tant que tu n'as pas retrouvé ton ancien grade.
   const retour = (S) => (S.rang < S.ancienRang ? 2 : 1);
 
   // ---- Personnes ---------------------------------------------------------
@@ -515,9 +522,8 @@
     if (!S.evenement || S.justice) return null;
     const c = defEvt(S.evenement.id).choix[i];
     if (!c) return null;
-    const reussi = c.p === undefined || rng() < c.p, e = reussi ? c.ok : c.ko;
+    const reussi = c.p === undefined || rng() < c.p, e = reussi ? c.ok : echec(c);
     immediat(S, e);
-    if (!reussi) instruire(S, Math.max(6, (e.chaleur || 0) * 0.6)); // une erreur laisse toujours une trace
     if (e.mult) S.effets.push({ val: e.mult[0], fin: S.t + e.mult[1] });
     const h = S.evenement.homme;
     if (h && S.hommes[h]) {
@@ -671,7 +677,7 @@
     return S;
   }
 
-  const Moteur = { EQ, ECO, ref, multHomme, MODES, AFFAIRES, FACADES, CONTACTS, CONTACT_MAX, AMELIO_MAX, D, X, mods, decisionsEnAttente, decider, instruire, coutNettoyer, nettoyer, moinsFidele, chanceProces, plaider, restes, purger, retour, V, M, H, C, T,
+  const Moteur = { EQ, ECO, ref, bilan, echec, multHomme, MODES, AFFAIRES, FACADES, CONTACTS, CONTACT_MAX, AMELIO_MAX, D, X, mods, decisionsEnAttente, decider, instruire, coutNettoyer, nettoyer, moinsFidele, chanceProces, plaider, restes, purger, retour, V, M, H, C, T,
     nouveau, charger, tick, absence, dealer, gainDeal, revenu, revenuBase, revenuAffaire, multEffets, multGlobal, niv, niveauMilieu, perk, mode, ferme,
     prochainPalier, nomAffaire, capacite, commission, debitBlanchi, lotAffaire, lotFacade, acheterAffaire, acheterFacade,
     coutAmelio, ameliorer, coutContact, corrompre, rangHomme, coutHomme, recruter, coutPrime, prime, coutRang, monter,

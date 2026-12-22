@@ -57,7 +57,7 @@ test('commerces : kebab dès le début, barber shop au rang suivant, un nouveau 
   M.FACADES.filter((f) => !['kebab', 'barber'].includes(f.id)).forEach((f, i) => { assert.equal(f.rang, i); });
 });
 
-test('les prévisions des bulles disent vrai et ne modifient rien', () => {
+test('les prévisions affichées disent vrai et ne modifient rien', () => {
   const S = riche(1); S.facades.laverie = 9; S.locaux.laverie = 1; const copie = JSON.stringify(S);
   const g = M.gainAffaire(S, 'rue0', 15), f = M.gainFacade(S, 'laverie', 1), a = M.gainAmelio(S, 'rue1'), att = M.attentePour({ ...S, sale: 0 }, 'sale', 1000);
   assert.equal(JSON.stringify(S), copie);
@@ -234,4 +234,20 @@ test('patrons et fournisseurs ont des caractères variés d\'une partie à l\'au
     M.FACADES.forEach((f) => { const x = M.patron(S, f.id).temper.id; tempers[x] = (tempers[x] || 0) + 1; }); } });
   assert.equal(Object.keys(types).length, 3); assert.ok(Math.min(...Object.values(types)) > 120, JSON.stringify(types)); assert.ok(pareils < 10);
   assert.equal(Object.keys(tempers).length, 5); assert.ok(Math.min(...Object.values(tempers)) > 100, JSON.stringify(tempers));
+});
+
+// Ce que l'interface annonce avant un choix (bilan, echec, risque) est exactement ce que le moteur applique.
+test('les conséquences annoncées sont celles qui arrivent', () => {
+  const proche = (x, y, quoi) => assert.ok(Math.abs(x - y) <= 1e-6 * Math.max(1, Math.abs(y)), `${quoi} : ${x} au lieu de ${y}`);
+  const etat = () => { const S = riche(5); S.sale = S.propre = 1e9; S.chaleur = 45; S.dossier = 50; S.hommes = { momo: { loyaute: 40 }, vera: { loyaute: 40 } }; S.choix['1-0'] = { i: 0, ok: true }; return S; };
+  let vus = 0;
+  const comparer = (S, e, agir, quoi) => { const v = M.bilan(S, e), a = { sale: S.sale, propre: S.propre, chaleur: S.chaleur, dossier: S.dossier }; agir(); for (const k of Object.keys(a)) proche(S[k] - a[k], v[k], quoi + ', ' + k); vus++; };
+  for (const e of [...M.D.EVENEMENTS, M.D.TRAHISON]) e.choix.forEach((c, i) => [true, false].filter((ok) => ok || c.ko).forEach((ok) => {
+    const S = etat(); S.evenement = { id: e.id, homme: e.homme ? 'momo' : null };
+    comparer(S, ok ? c.ok : M.echec(c), () => assert.equal(M.choisir(S, i, () => (ok ? 0 : 0.999)).reussi, ok), e.id + ' ' + i);
+  }));
+  for (const d of M.decisionsEnAttente(etat())) d.choix.forEach((c, i) => [true, false].filter((ok) => ok || c.ko).forEach((ok) => { const S = etat(); comparer(S, ok ? c.ok : c.ko, () => M.decider(S, d.cle, i, () => (ok ? 0 : 0.999)), d.cle + ' ' + i); }));
+  assert.ok(vus > 90, vus + ' cas');
+  const S = etat(); S.troupes = 20; S.chaleur = 10; const i = S.zones.findIndex((z, k) => z.o !== 'moi' && !M.Z.empeche(S, k)), x = M.Z.risque(S, i), o = S.zones[i].o, rel = o && S.clans[o].rel;
+  assert.equal(M.Z.attaquer(S, i, () => 0.9999).reussi, false); assert.equal(20 - S.troupes, x.perdus); proche(S.chaleur - 10, x.chaleur, 'attaque'); if (o) assert.equal(rel - S.clans[o].rel, x.relations);
 });

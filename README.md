@@ -33,7 +33,6 @@ La partie est enregistrée dans le navigateur (code d'export dans l'onglet Carne
 - `js/personnes.js` : patrons et fournisseurs, leurs caractères et leurs répliques.
 - `js/moteur.js` : les règles, sans affichage. Les prix sont dans `js/economie.js`, les autres réglages dans `EQ`.
 - `js/guide.js` : les conseils de départ et l'apparition progressive des onglets.
-- `js/bulles.js` : les bulles d'aide (survol, clavier, appui long).
 - `js/scene.js` : la ville dessinée. `js/ui.js` : l'interface.
 
 Depuis la racine du projet, avec Node 20 ou plus récent :

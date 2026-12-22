@@ -11,7 +11,7 @@ test('le premier grade : tout apparaît un élément à la fois, expliqué au bo
   assert.equal(id(S), 'deal'); assert.deepEqual([vus(), onglets(S)], [[], []]);
   for (let i = 0; i < 10; i++) M.dealer(S);
   assert.equal(id(S), 'guetteur'); assert.deepEqual([vus(), onglets(S)], [['affaires'], ['affaires']]); M.acheterAffaire(S, 'rue0', 1);
-  assert.equal(id(S), 'bulles'); assert.deepEqual(vus(), ['affaires', 'debit']); G.passer(S, 'bulles');
+  assert.deepEqual(vus(), ['affaires', 'debit']);
   assert.equal(id(S), 'palier'); S.affaires.rue0 = 5; assert.equal(id(S), 'lecon-chaleur'); assert.ok(G.visible(S, 'chaleur')); G.passer(S, 'lecon-chaleur');
   assert.equal(id(S), 'palier'); assert.ok(!G.ongletVisible(S, 'facades')); S.affaires.rue0 = 10;
   assert.equal(id(S), 'lecon-propre'); assert.ok(G.ongletVisible(S, 'facades')); assert.ok(!G.visible(S, 'propre')); G.passer(S, 'lecon-propre');
@@ -22,7 +22,7 @@ test('le premier grade : tout apparaît un élément à la fois, expliqué au bo
 });
 
 test('ensuite, chaque grade n\'enseigne que ce qu\'il ouvre', () => {
-  const S = M.nouveau(); S.sale = 1e30; S.affaires.rue0 = 30; S.facades.laverie = 1; S.amelio.rue0 = 1; S.produits.shit = 1; S.ventes.campus = S.ventes.boites = S.ventes.friche = 'shit'; S.aides = { bulles: 2 };
+  const S = M.nouveau(); S.sale = 1e30; S.affaires.rue0 = 30; S.facades.laverie = 1; S.amelio.rue0 = 1; S.produits.shit = 1; S.ventes.campus = S.ventes.boites = S.ventes.friche = 'shit';
   const suite = (r, l) => { grade(S, r); for (const [nom, faire] of l) { assert.equal(id(S), nom); if (faire) faire(); else G.passer(S, nom); } assert.equal(id(S), undefined, 'rien de plus au grade ' + r); };
   suite(1, [['lecon-dossier'], ['carte', () => M.Z.donner(S, 2)]]);
   suite(2, [['homme', () => { S.hommes.momo = { loyaute: 60 }; }], ['coup', () => M.lancerCoup(S, 'recette')], ['placement', () => M.placer(S, 'musique', 0.5)]]);

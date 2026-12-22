@@ -11,7 +11,6 @@
   const ETAPES = [
     { id: 'deal', cible: 'deal', texte: 'Tu commences avec un sachet d\'herbe et un coin de rue. Clique sur « Dealer » pour vendre.', fait: (S) => S.sale >= 100 || !rien(S.affaires) },
     { id: 'guetteur', onglet: 'affaires', cible: 'rue0', texte: 'Tu ne peux pas être partout. Achète ta première affaire : elle vend à ta place, tout le temps. C\'est elle qui te fera grandir, pas tes clics.', fait: (S) => M.niv(S, 'rue0') >= 1 },
-    { id: 'bulles', onglet: 'affaires', cible: 'rue0', texte: 'Un doute sur un bouton, une jauge ou un onglet ? Passe la souris dessus, ou fais un appui long sur téléphone : une bulle t\'explique.', fait: () => false },
     { id: 'lecon-chaleur', lire: true, cible: 'j-chaleur', texte: 'Nouvelle jauge : la chaleur. C\'est l\'attention de la police. Plus tes affaires grossissent, plus elle monte. À 100, c\'est la descente : tu perds de l\'argent et des affaires ferment deux minutes.', quand: (S) => M.niv(S, 'rue0') >= 5, fait: appris(1) },
     { id: 'palier', onglet: 'affaires', cible: 'rue0', texte: 'Monte ta première affaire au niveau 10 : chaque palier ajoute 25 % à son revenu.', fait: (S) => M.niv(S, 'rue0') >= 10 || S.rang > 0 },
     { id: 'lecon-propre', lire: true, onglet: 'facades', cible: 'laverie', texte: 'Ton argent est sale : dépense-le au grand jour et on te demandera d\'où il vient. Un commerce le fait passer pour sa recette. Il garde une commission et te rend de l\'argent propre, le seul qui paie les grades, les améliorations et les gens importants.', fait: appris(1) },
@@ -79,7 +78,7 @@
 
   // [titre, texte], ou [titre, système, texte] si le sujet n'existe qu'une fois ouvert.
   const RESUME = [
-    ['À quoi sert ce bouton ?', 'Passe la souris dessus, ou fais un appui long sur téléphone. S\'il est grisé, la bulle dit ce qu\'il te manque.'],
+    ['Un bouton est grisé ?', 'Touche-le : il dit ce qu\'il te manque, et dans combien de temps tu l\'auras.'],
     ['Argent sale', 'Tes affaires en rapportent en continu. Il achète des affaires et des commerces.'],
     ['Argent propre', 'Il sort de l\'onglet Blanchiment. Il paie les grades, les améliorations, les lieutenants et la police.'],
     ['Marchandise', 'Un produit par quartier. Les drogues dures rapportent là où on en veut, font fuir les autres clients et attirent la police.'],
