@@ -60,7 +60,7 @@
         'Botnet', 'Voleurs de rêves', 'IA de contrebande', 'Lobby', 'Arrondissement privé', 'Banque centrale'] },
   ];
 
-  /* La marchandise vendue par la rue (et, à moitié, par la contrebande).
+  /* La marchandise, vendue quartier par quartier. Joue sur la rue et, à moitié, sur la contrebande.
      gain et expo multiplient revenus et visibilité ; trace s'ajoute au dossier à chaque descente.
      noms : un par ville, dans l'ordre de VILLES. */
   const PRODUITS = [
@@ -76,6 +76,21 @@
       noms: ['de l\'héroïne', 'de la morphine', 'de l\'héroïne', 'de l\'héroïne', 'du souvenir pur'] },
     { id: 'crack', rang: 5, dure: true, gain: 9, expo: 3, trace: 12, texte: 'Rien ne rapporte autant, rien ne détruit autant. Chaque descente pèse lourd.',
       noms: ['du crack', 'de l\'héroïne', 'du crack', 'de la meth', 'du vide liquide'] },
+  ];
+
+  /* Les quartiers où l'on vend, un produit chacun.
+     clients : part de la clientèle qui achète, par produit et dans l'ordre de PRODUITS (1 = clientèle normale). */
+  const QUARTIERS = [
+    { id: 'cite', rang: 0, clients: [1, 1.2, 0.5, 0.3, 0.15, 0.1], texte: 'Des habitués et des familles. Pas de drogue dure devant les petits.',
+      noms: ['La cité', 'Le West Side', 'Les motels', 'La banlieue nord', 'Les tours basses'] },
+    { id: 'campus', rang: 1, clients: [1.1, 1, 1.1, 0.35, 0.1, 0.05], texte: 'Des étudiants curieux, mais que le dur fait fuir.',
+      noms: ['La fac', 'Le campus', 'Le campus', 'Shibuya', 'L\'académie'] },
+    { id: 'boites', rang: 2, clients: [0.4, 0.4, 1.3, 1, 0.2, 0.15], texte: 'On y danse jusqu\'à midi. Il faut tenir.',
+      noms: ['Les boîtes du port', 'Les clubs de jazz', 'Ocean Drive', 'Kabukicho', 'Les niveaux néon'] },
+    { id: 'friche', rang: 3, clients: [0.3, 0.5, 0.3, 0.3, 1, 1.1], texte: 'Ceux que la ville a oubliés. Ils prennent ce qu\'il y a de plus fort.',
+      noms: ['La friche', 'Les abattoirs', 'Les docks', 'Le port', 'La zone inondée'] },
+    { id: 'beaux', rang: 4, clients: [0.5, 0.4, 0.6, 1.4, 0.4, 0.05], texte: 'Paient cher, exigent du haut de gamme et de la discrétion.',
+      noms: ['Les beaux quartiers', 'La Gold Coast', 'Les villas', 'Ginza', 'Les dômes'] },
   ];
 
   // x : affaire (0 à 23) dont le commerce reprend l'échelle de prix ; son rang est celui de cette affaire.
@@ -266,7 +281,7 @@
     { id: 'rang8', nom: 'Le fauteuil', texte: 'Devenir parrain', test: (s) => s.rangMax >= 8 },
     { id: 'cent', nom: 'Franchise', texte: 'Pousser une affaire au niveau 100', test: (s) => Object.values(s.affaires).some((n) => n >= 100) },
     { id: 'tousmilieux', nom: 'Touche-à-tout', texte: 'Tenir les huit milieux à la fois', test: (s) => MILIEUX.every((m) => [0, 1, 2].some((k) => s.affaires[m.id + k] > 0)) },
-    { id: 'dures', nom: 'Point de non-retour', texte: 'Vendre une drogue dure', test: (s) => PRODUITS.some((p) => p.dure && p.id === s.produit) },
+    { id: 'dures', nom: 'Point de non-retour', texte: 'Vendre une drogue dure', test: (s) => PRODUITS.some((p) => p.dure && Object.values(s.ventes).includes(p.id)) },
     { id: 'rafle1', nom: 'Six heures du matin', texte: 'Subir une descente', test: (s) => s.rafles >= 1 },
     { id: 'rafle10', nom: 'Client fidèle', texte: 'Subir dix descentes', test: (s) => s.rafles >= 10 },
     { id: 'brulant', nom: 'Funambule', texte: 'Atteindre 95 de chaleur sans descente', test: (s) => s.chaleur >= 95 },
@@ -284,7 +299,7 @@
     { id: 'villes', nom: 'Le parrain des parrains', texte: 'Conquérir les cinq villes', test: (s) => s.conquises.length >= 5 },
   ];
 
-  const D = { MILIEUX, RANGS, VILLES, PRODUITS, FACADES, PLACEMENTS, CONTACTS, HOMMES, COUPS, EVENEMENTS, TRAHISON, ATOUTS, SUCCES };
+  const D = { MILIEUX, RANGS, VILLES, PRODUITS, QUARTIERS, FACADES, PLACEMENTS, CONTACTS, HOMMES, COUPS, EVENEMENTS, TRAHISON, ATOUTS, SUCCES };
   if (typeof module !== 'undefined' && module.exports) module.exports = D;
   else racine.Donnees = D;
 })(typeof window !== 'undefined' ? window : globalThis);

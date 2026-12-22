@@ -30,7 +30,7 @@
   const A = parId(AFFAIRES), M = parId(D.MILIEUX), H = parId(D.HOMMES), C = parId(D.COUPS);
   const FACADES = D.FACADES.map((f) => ({ ...f, rang: AFFAIRES[f.x].rang, cout: 5 * AFFAIRES[f.x].cout, cap: 3 * AFFAIRES[f.x].rev }));
   const CONTACTS = D.CONTACTS.map((c) => ({ ...c, cout: 4 * AFFAIRES[c.rang * 3].cout }));
-  const F = parId(FACADES), K = parId(CONTACTS), T = parId(D.ATOUTS), V = parId(D.VILLES), I = parId(D.PLACEMENTS), P = parId(D.PRODUITS);
+  const F = parId(FACADES), K = parId(CONTACTS), T = parId(D.ATOUTS), V = parId(D.VILLES), I = parId(D.PLACEMENTS), P = parId(D.PRODUITS), Q = parId(D.QUARTIERS);
   const CONTACT_MAX = 10, AMELIO_MAX = 6;
 
   // ---- État --------------------------------------------------------------
@@ -39,7 +39,7 @@
       affaires: {}, amelio: {}, modes: {}, facades: {}, part: 0.4, contacts: {}, hommes: {}, coups: [],
       effets: [], fermes: {}, evenement: null, prochainEvt: 90, prochainJackpot: 60,
       ville: 'marseille', generation: 1, choix: {}, bonusPeine: null, dossier: 0, nettoyages: 0, justice: null, peines: 0, ancienRang: 0, conquises: [], heritage: 0, heritageTotal: 0, atouts: {},
-      succes: {}, journal: [], clics: 0, rafles: 0, coupsReussis: 0, departs: 0, placements: [], cartons: 0, aides: {}, aideCoupee: 0, produit: 'herbe', produits: {} };
+      succes: {}, journal: [], clics: 0, rafles: 0, coupsReussis: 0, departs: 0, placements: [], cartons: 0, aides: {}, aideCoupee: 0, ventes: {}, produits: {} };
   }
   function noter(S, texte, ton) {
     S.journal.unshift({ texte, ton: ton || '', t: S.t });
@@ -162,15 +162,38 @@
 
   // ---- Marchandise -------------------------------------------------------
   const nomProduit = (S, id) => P[id].noms[D.VILLES.findIndex((v) => v.id === S.ville)];
+  const nomQuartier = (S, q) => Q[q].noms[D.VILLES.findIndex((v) => v.id === S.ville)];
+  const quartiers = (S) => D.QUARTIERS.filter((q) => q.rang <= S.rang);
+  const vendu = (S, q) => S.ventes[q] || 'herbe';
+  const clients = (q, id) => Q[q].clients[D.PRODUITS.indexOf(P[id])];
+  // Ce que rapporte un produit dans un quartier : son prix, multiplié par ceux qui en veulent.
+  const gainQuartier = (q, id) => P[id].gain * clients(q, id);
+  const moyenne = (S, f) => { const l = quartiers(S); return l.reduce((s, q) => s + f(q.id, vendu(S, q.id)), 0) / l.length; };
+  // Chaque quartier de plus élargit la clientèle de 25 %, et la visibilité de 10 %.
+  function effetMarche(S, cle) {
+    const n = quartiers(S).length - 1;
+    if (cle === 'gain') return moyenne(S, gainQuartier) * (1 + 0.25 * n);
+    if (cle === 'expo') return moyenne(S, (q, id) => P[id].expo) * (1 + 0.1 * n);
+    return moyenne(S, (q, id) => P[id].trace);
+  }
+  const vendDur = (S) => quartiers(S).some((q) => P[vendu(S, q.id)].dure);
   // Plein effet dans la rue, atténué dans la contrebande, nul ailleurs.
-  const effetProduit = (S, m, cle) => m === 'rue' ? P[S.produit][cle] : m === 'contrebande' ? Math.sqrt(P[S.produit][cle]) : 1;
+  const effetProduit = (S, m, cle) => m === 'rue' ? effetMarche(S, cle) : m === 'contrebande' ? Math.sqrt(effetMarche(S, cle)) : 1;
   const connait = (S, id) => id === 'herbe' || !!S.produits[id];
   const coutProduit = (S, id) => prix(S) * (id === 'shit' ? 100 : 5 * A[D.MILIEUX[P[id].rang].id + 0].cout);
   function debloquerProduit(S, id) {
     if (connait(S, id) || P[id].rang > S.rang || !payer(S, 'propre', coutProduit(S, id))) return false;
-    S.produits[id] = 1; S.produit = id; return true;
+    S.produits[id] = 1;
+    // On le met en vente là où il fait gagner le plus, et nulle part ailleurs.
+    const gain = (q) => gainQuartier(q.id, id) - gainQuartier(q.id, vendu(S, q.id));
+    const q = quartiers(S).sort((a, b) => gain(b) - gain(a))[0];
+    if (gain(q) > 0) S.ventes[q.id] = id;
+    return true;
   }
-  function vendre(S, id) { if (!P[id] || !connait(S, id)) return false; S.produit = id; return true; }
+  function vendre(S, q, id) {
+    if (!Q[q] || Q[q].rang > S.rang || !P[id] || !connait(S, id)) return false;
+    S.ventes[q] = id; return true;
+  }
 
   // ---- Revenus -----------------------------------------------------------
   function multGlobal(S) {
@@ -194,7 +217,7 @@
     return AFFAIRES.reduce((s, a) => s + (ferme(S, a.milieu) ? 0 : revenuAffaire(S, a)), 0) * multEffets(S);
   }
   function gainDeal(S) {
-    return (multGlobal(S) + 0.04 * revenu(S)) * Math.sqrt(P[S.produit].gain) * mods(S).deal * (1 + 0.2 * perk(S, 'rue')) * 2 ** atout(S, 'poigne');
+    return (multGlobal(S) + 0.04 * revenu(S)) * Math.sqrt(gainQuartier('cite', vendu(S, 'cite'))) * mods(S).deal * (1 + 0.2 * perk(S, 'rue')) * 2 ** atout(S, 'poigne');
   }
   function gagner(S, x) { S.sale += x; S.gagne += x; S.gagneTotal += x; }
   function dealer(S) { const g = gainDeal(S); gagner(S, g); S.clics++; return g; }
@@ -208,6 +231,17 @@
   }
   const commission = (S) => Math.max(0.05, EQ.commission + mods(S).com / 100 - 0.01 * Math.min(15, perk(S, 'cols')) - 0.03 * atout(S, 'comptable'));
   const debitBlanchi = (S, rev) => Math.min(capacite(S), rev * S.part);
+
+  // Ce qu'un achat changerait, sans rien modifier.
+  const essayer = (S, liste, id, k, mesure) => { const T = { ...S, [liste]: { ...S[liste], [id]: (S[liste][id] || 0) + k } }; return mesure(T) - mesure(S); };
+  const gainAffaire = (S, id, k) => essayer(S, 'affaires', id, k, revenuBase);
+  const gainFacade = (S, id, k) => essayer(S, 'facades', id, k, capacite);
+  const gainAmelio = (S, id) => essayer(S, 'amelio', id, 1, revenuBase);
+  // Secondes avant de pouvoir payer, au rythme actuel (Infinity si rien ne rentre).
+  function attentePour(S, bourse, cout) {
+    const rev = revenu(S), lav = debitBlanchi(S, rev), d = bourse === 'propre' ? lav * (1 - commission(S)) : rev - lav;
+    return S[bourse] >= cout ? 0 : d > 0 ? (cout - S[bourse]) / d : Infinity;
+  }
 
   // ---- Achats ------------------------------------------------------------
   function coutLot(base, r, n, q) { return base * r ** n * (r ** q - 1) / (r - 1); }
@@ -288,7 +322,7 @@
     const perte = S.sale * EQ.perteRafle * (atout(S, 'avocats') ? 0.5 : 1);
     S.sale -= perte; S.rafles++; S.chaleur = 45;
     const pire = D.MILIEUX.map((m) => m.id).sort((a, b) => exposition(S, b) - exposition(S, a))[0];
-    S.fermes[pire] = S.t + 120; instruire(S, 14 + P[S.produit].trace);
+    S.fermes[pire] = S.t + 120; instruire(S, 14 + effetMarche(S, 'trace'));
     noter(S, `Descente de police. ${M[pire].nom} ferme deux minutes, un tas de billets part sous scellés.`, 'mauvais');
     return { perte, milieu: pire };
   }
@@ -344,7 +378,7 @@
     const ids = Object.keys(S.hommes);
     const traitre = ids.find((h) => S.hommes[h].loyaute < 25);
     if (traitre) { S.evenement = { id: D.TRAHISON.id, homme: traitre }; return; }
-    const poss = D.EVENEMENTS.filter((e) => e.rang <= S.rang && (!e.homme || ids.length) && (!e.dure || P[S.produit].dure) && e.id !== S.dernierEvt);
+    const poss = D.EVENEMENTS.filter((e) => e.rang <= S.rang && (!e.homme || ids.length) && (!e.dure || vendDur(S)) && e.id !== S.dernierEvt);
     const e = poss[Math.floor(rng() * poss.length)];
     S.evenement = { id: e.id, homme: e.homme ? ids[Math.floor(rng() * ids.length)] : null };
     S.dernierEvt = e.id;
@@ -462,7 +496,12 @@
     S.journal = S.journal.filter((j) => j && typeof j.texte === 'string').slice(0, 30);
     S.conquises = [...new Set(S.conquises.filter((v) => V[v]))];
     if (!V[S.ville]) S.ville = 'marseille';
-    S.produits = nombres(S.produits, P); if (!P[S.produit] || !connait(S, S.produit)) S.produit = 'herbe';
+    S.produits = nombres(S.produits, P); 
+    S.ventes = Object.fromEntries(Object.entries(S.ventes).filter(([q, id]) => Q[q] && typeof id === 'string' && P[id] && connait(S, id)));
+    // Anciennes sauvegardes : un seul produit partout. On le garde là où il se vend le mieux, sans rien proposer de plus dur.
+    if (!o.ventes && typeof o.produit === 'string' && P[o.produit] && connait(S, o.produit)) quartiers(S).forEach((q) => {
+      S.ventes[q.id] = D.PRODUITS.filter((p) => connait(S, p.id) && p.gain <= P[o.produit].gain).sort((a, b) => gainQuartier(q.id, b.id) - gainQuartier(q.id, a.id))[0].id;
+    });
     S.rang = Math.min(8, Math.floor(S.rang)); S.part = Math.min(1, S.part);
     S.choix = Object.fromEntries(Object.entries(S.choix).filter(([k, c]) => {
       const [r, i] = k.split('-'), d = X.PALIERS[r] && X.PALIERS[r][i], opt = d && c && d.choix[c.i];
@@ -481,7 +520,7 @@
     nouveau, charger, tick, absence, dealer, gainDeal, revenu, revenuBase, revenuAffaire, multEffets, multGlobal, niv, niveauMilieu, perk, mode, ferme,
     prochainPalier, nomAffaire, capacite, commission, debitBlanchi, lotAffaire, lotFacade, acheterAffaire, acheterFacade,
     coutAmelio, ameliorer, coutContact, corrompre, rangHomme, coutHomme, recruter, coutPrime, prime, coutRang, monter,
-    exposition, protection, cibleChaleur, coutEtouffer, etouffer, rafle, maxCoups, rangCoup, chanceCoup, gainCoup, lancerCoup, nomFacade, nomPlacement, placer, P, nomProduit, connait, coutProduit, debloquerProduit, vendre,
+    exposition, protection, cibleChaleur, coutEtouffer, etouffer, rafle, maxCoups, rangCoup, chanceCoup, gainCoup, lancerCoup, gainAffaire, gainFacade, gainAmelio, attentePour, nomFacade, nomPlacement, placer, P, Q, nomProduit, nomQuartier, quartiers, vendu, clients, gainQuartier, effetMarche, vendDur, connait, coutProduit, debloquerProduit, vendre,
     defEvt, texteEvt, tirerEvenement, choisir, heuresAbsence, partAbsence, pointsHeritage, villesOuvertes, passerLaMain, appliquerCarnet, coutAtout, acheterAtout };
   if (typeof module !== 'undefined' && module.exports) module.exports = Moteur;
   else racine.Moteur = Moteur;

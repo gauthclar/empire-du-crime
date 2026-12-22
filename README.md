@@ -10,7 +10,7 @@ La partie est enregistrée dans le navigateur (code d'export dans l'onglet Carne
 ## Principe
 
 - 9 grades, 8 milieux, 24 affaires. Chaque grade ouvre un milieu et impose deux ou trois décisions durables.
-- La marchandise se choisit : de l'herbe aux drogues dures, plus rentables et plus dangereuses.
+- La marchandise se choisit quartier par quartier : le dur se vend cher, mais fait fuir une partie des clients et attire la police.
 - L'argent sale achète les affaires ; l'argent propre, blanchi par les façades, achète tout le reste.
 - Pour blanchir : des commerces (sûrs, en continu) ou des placements (rap, boxe, cinéma...), plus risqués et plus rentables.
 - La **chaleur** à 100 provoque une descente. Le **dossier** à 100 provoque un procès, et souvent la prison :
@@ -23,6 +23,7 @@ La partie est enregistrée dans le navigateur (code d'export dans l'onglet Carne
 - `js/donnees.js`, `js/decisions.js` : tout le contenu (textes, villes, évènements, décisions).
 - `js/moteur.js` : les règles, sans affichage. Les réglages d'équilibrage sont dans `EQ`.
 - `js/guide.js` : les conseils de départ et l'apparition progressive des onglets.
+- `js/bulles.js` : les bulles d'aide (survol, clavier, appui long).
 - `js/scene.js` : la ville dessinée. `js/ui.js` : l'interface.
 
 Depuis la racine du projet, avec Node 20 ou plus récent :

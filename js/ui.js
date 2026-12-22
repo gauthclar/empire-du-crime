@@ -2,7 +2,7 @@
    puis ne met à jour que ses textes, pour ne jamais voler un clic ou le focus. */
 (function () {
   'use strict';
-  const M = window.Moteur, G = window.Guide, D = M.D, X = M.X, CLE = 'empire-du-crime', rng = Math.random;
+  const M = window.Moteur, G = window.Guide, B = window.Bulles, D = M.D, X = M.X, CLE = 'empire-du-crime', rng = Math.random;
   const $ = (id) => document.getElementById(id);
   let S, qte = 1, mise = 0.25, onglet = 'affaires', vue = null, cleVue = '', dernier = Date.now(), effacer = false;
 
@@ -49,14 +49,21 @@
     const e = el('div', { className: n === '' ? 'ligne sans' : 'ligne' }, num, el('div', {}, el('h3', {}, titre), p), act);
     return { e, num, p };
   }
+  // Ligne « il te manque » d'une bulle ; vide si c'est payable.
+  function manque(cout, bourse) {
+    if (S[bourse] >= cout) return '';
+    const t = M.attentePour(S, bourse, cout);
+    return `\nIl te manque ${arg(cout - S[bourse])}${bourse === 'propre' ? ' propres' : ''}${t < 360000 ? `, soit ${duree(t)} à ce rythme` : bourse === 'propre' ? '. Blanchis davantage' : '. Deale pour avancer'}.`;
+  }
+  const rang = (r) => `\nIl faut d'abord devenir ${D.RANGS[r].nom.toLowerCase()}.`;
   const agir = (f) => () => { f(); rafraichir(); };
   function segment(options, lire, ecrire, nom) {
-    const bs = options.map(([v, t]) => el('button', { type: 'button', clic: agir(() => ecrire(v)) }, t));
+    const bs = options.map(([v, t, aide]) => { const b = el('button', { type: 'button', clic: agir(() => ecrire(v)) }, t); return aide ? B.sur(b, () => aide) : b; });
     return { e: el('div', { className: 'seg', role: 'group', 'aria-label': nom }, ...bs), maj: () => bs.forEach((b, i) => b.setAttribute('aria-pressed', options[i][0] === lire())) };
   }
 
   // ---- Description d'un effet de décision --------------------------------
-  function decrire(e) {
+  function decrire(e, seul) {
     const l = [], f = (x) => '×' + x.toLocaleString('fr-FR'), signe = (x) => (x > 0 ? '+' : '−') + Math.abs(Math.round(x));
     for (const m of Object.keys(e.m || {})) l.push(M.M[m].nom.toLowerCase() + ' ' + f(e.m[m]));
     if (e.tout) l.push('tous les revenus ' + f(e.tout));
@@ -66,12 +73,33 @@
     if (e.com) l.push(`commission ${signe(e.com)} points`);
     if (e.expo) l.push(e.expo > 1 ? 'tu te fais plus remarquer' : 'tu te fais moins remarquer');
     if (e.preuve) l.push(e.preuve > 1 ? 'les preuves s\'accumulent plus vite' : 'les preuves s\'accumulent moins vite');
-    if (e.loyaute) l.push('loyauté de tous ' + signe(e.loyaute));
+    if (e.loyaute) l.push((seul ? 'sa loyauté ' : 'loyauté de tous ') + signe(e.loyaute));
+    if (e.mult) l.push(`tous les revenus ${f(e.mult[0])} pendant ${duree(e.mult[1])}`);
+    if (e.depart) l.push('il quitte ton équipe');
     if (e.dossier) l.push('dossier ' + signe(e.dossier > 0 ? e.dossier * M.mods(S).preuve : e.dossier));
     if (e.chaleur) l.push('chaleur ' + signe(e.chaleur));
     if (e.sale) l.push((e.sale > 0 ? 'gagne ' : 'coûte ') + arg(Math.abs(e.sale) * (M.revenuBase(S) + 0.5)));
     if (e.propre) l.push((e.propre > 0 ? 'gagne ' : 'coûte ') + arg(Math.abs(e.propre) * (M.revenuBase(S) + 0.5) * 0.4) + ' propres');
     const t = l.join(', '); return t ? t[0].toUpperCase() + t.slice(1) + '.' : '';
+  }
+  // Traduit en chiffres les formules floues d'une décision.
+  function preciser(c) {
+    const l = [], lire = (e, avant) => { const x = [];
+      if (e.expo) x.push('la chaleur visée est ×' + e.expo.toLocaleString('fr-FR'));
+      if (e.preuve) x.push('tout ajout au dossier est ×' + e.preuve.toLocaleString('fr-FR'));
+      if (e.com) x.push(`tes façades gardent ${Math.abs(e.com)} points de ${e.com > 0 ? 'plus' : 'moins'}`);
+      if (e.m) x.push('le bonus vaut pour les trois affaires du milieu');
+      if (x.length) l.push(avant + x.join(', ') + '.'); };
+    lire(c.ok, 'En clair : '); if (c.ko) lire(c.ko, 'Si ça rate : ');
+    l.push('Effet gardé jusqu\'à la prison ou jusqu\'à ce que tu passes la main.');
+    return l.join('\n');
+  }
+  // Conséquences d'une réponse au téléphone, trace au dossier comprise (même règle que Moteur.choisir).
+  function consequences(c) {
+    const ok = decrire(c.ok, true) || 'Rien de particulier.';
+    if (!c.ko) return ok;
+    const trace = Math.max(8, (c.ko.chaleur || 0) * 0.7);
+    return `Si ça passe (${Math.round(c.p * 100)} %) : ${ok}\nSi ça rate : ${decrire({ ...c.ko, dossier: (c.ko.dossier || 0) + trace }, true)}`;
   }
   function annoncer(r) { if (r) nouvelle(r.texte, r.reussi ? 'bon' : 'mauvais'); }
   function nouvelle(t, ton) { const n = $('nouvelle'); n.textContent = t; n.title = t; n.className = ton || ''; }
@@ -79,12 +107,12 @@
   // ---- Onglets -----------------------------------------------------------
   const VUES = {
     affaires: { nom: 'Affaires', cle: () => S.rang + S.ville + Object.keys(S.facades).length, faire() {
-      const majs = [], quantites = segment([[1, '×1'], [10, '×10'], ['palier', 'Prochain palier'], ['max', 'Max']], () => qte, (v) => { qte = v; }, 'Quantité à acheter');
+      const majs = [], quantites = segment([[1, '×1', 'Achète un niveau à la fois.'], [10, '×10', 'Achète dix niveaux à la fois.'], ['palier', 'Prochain palier', 'Achète juste ce qu\'il faut pour atteindre le prochain doublement.'], ['max', 'Max', 'Achète autant de niveaux que ta caisse le permet.']], () => qte, (v) => { qte = v; }, 'Quantité à acheter');
       majs.push(quantites.maj);
       const racine = el('div', {}, promotion(majs), el('div', { className: 'tete' }, el('p', {}, 'Chaque palier (10, 25, 50, 100…) double le revenu d\'une affaire.'), quantites.e));
       for (let r = S.rang; r >= 0; r--) {
         const m = D.MILIEUX[r]; if (!m) continue;
-        const info = el('p'), modes = segment(M.MODES.map((x, i) => [i, x.nom]), () => S.modes[m.id] ?? 1, (v) => { S.modes[m.id] = v; }, 'Style : ' + m.nom);
+        const info = el('p'), modes = segment(M.MODES.map((x, i) => [i, x.nom, `${['Fais-toi oublier.', 'Le rythme habituel.', 'Tout pour l\'argent.'][i]} Ce milieu : revenus ×${x.rev.toLocaleString('fr-FR')}, chaleur ×${x.expo.toLocaleString('fr-FR')}.`]), () => S.modes[m.id] ?? 1, (v) => { S.modes[m.id] = v; }, 'Style : ' + m.nom);
         const bloc = el('section', { className: 'bloc' }, el('div', { className: 'tete' }, el('div', {}, el('h2', { className: 'titre' }, m.nom), info), S.rang || S.peines ? modes.e : null));
         majs.push(modes.maj, () => {
           const p = M.perk(S, m.id);
@@ -94,6 +122,9 @@
         M.AFFAIRES.filter((a) => a.milieu === m.id).forEach((a) => {
           const am = bouton('Améliorer ×2', agir(() => M.ameliorer(S, a.id)), true), ac = bouton('Acheter', agir(() => M.acheterAffaire(S, a.id, qte)));
           const l = ligne('0', M.nomAffaire(S, a), am.b, ac.b); l.e.dataset.aide = a.id;
+          B.sur(ac.b, () => { const lot = M.lotAffaire(S, a.id, qte), g = M.gainAffaire(S, a.id, lot.k);
+            return `Ajoute ${lot.k} niveau${lot.k > 1 ? 'x' : ''} : +${arg(g)} par seconde. Remboursé en ${duree(lot.cout / g)}.${manque(lot.cout, 'sale')}`; });
+          B.sur(am.b, () => `Double pour de bon le revenu de cette affaire : +${arg(M.gainAmelio(S, a.id))} par seconde. ${M.AMELIO_MAX - (S.amelio[a.id] || 0)} améliorations restantes, de plus en plus chères.${manque(M.coutAmelio(S, a.id), 'propre')}`);
           majs.push(() => {
             const n = M.niv(S, a.id), lot = M.lotAffaire(S, a.id, qte), pal = M.prochainPalier(n), k = S.amelio[a.id] || 0;
             mettre(l.num, nb(n)); l.e.classList.toggle('zero', !n);
@@ -109,39 +140,63 @@
       return { e: racine, maj: () => majs.forEach((f) => f()) };
     } },
 
-    produits: { nom: 'Marchandise', cle: () => [S.rang, S.ville, S.produit, Object.keys(S.produits)].join(), faire() {
-      const majs = [], f = (x) => '×' + x.toLocaleString('fr-FR');
-      const e = el('div', { 'data-aide': 'produits' }, el('h2', { className: 'titre' }, 'Ce que tu vends'), el('p', { className: 'intro doux' }, 'La marchandise change les revenus de la rue, un peu ceux de la contrebande, et ce que rapporte le deal à la main. Plus elle est dure, plus elle attire la police et charge ton dossier à chaque descente. Tu peux en changer quand tu veux.'));
-      const suite = D.PRODUITS.filter((p) => p.rang > S.rang)[0];
+    produits: { nom: 'Marchandise', cle: () => [S.rang, S.ville, JSON.stringify(S.ventes), Object.keys(S.produits)].join(), faire() {
+      const majs = [], f = (x) => '×' + x.toLocaleString('fr-FR', { maximumFractionDigits: 2 });
+      const court = (id) => maj1(M.nomProduit(S, id).replace(/^(de la |de l'|du |des )/, ''));
+      const avis = (c) => c >= 1.1 ? 'ils en raffolent' : c >= 0.8 ? 'ils en prennent volontiers' : c >= 0.4 ? 'beaucoup de clients s\'en vont' : 'presque tous les clients s\'en vont';
+      const connus = D.PRODUITS.filter((p) => M.connait(S, p.id)), bilan = el('p', { className: 'intro' });
+      const vq = el('section', { className: 'bloc', 'data-aide': 'quartiers' }, el('h2', { className: 'titre' }, 'Ce que tu vends, quartier par quartier'),
+        el('p', { className: 'intro doux' }, 'Chaque quartier a ses clients. Une drogue dure se vend cher, mais fait fuir ceux qui n\'en veulent pas. Tu peux changer quand tu veux, gratuitement.'), bilan);
+      majs.push(() => mettre(bilan, `En tout : revenus de la rue ${f(M.effetMarche(S, 'gain'))}, chaleur de la rue ${f(M.effetMarche(S, 'expo'))}, et +${Math.round(M.effetMarche(S, 'trace'))} au dossier par descente à cause de la marchandise.`));
+      const suivantQ = D.QUARTIERS.find((q) => q.rang > S.rang);
+      M.quartiers(S).forEach((q) => {
+        const ici = M.vendu(S, q.id);
+        vq.append(el('div', { className: 'quartier' }, el('h3', {}, M.nomQuartier(S, q.id)), el('p', { className: 'doux' }, q.texte),
+          el('div', { className: 'etal', role: 'group', 'aria-label': 'Produit vendu : ' + M.nomQuartier(S, q.id) }, ...connus.map((p) => {
+            const c = M.clients(q.id, p.id);
+            return B.sur(el('button', { type: 'button', 'aria-pressed': String(p.id === ici), clic: agir(() => { M.vendre(S, q.id, p.id); sauver(); }) }, el('b', {}, court(p.id)), el('small', {}, f(M.gainQuartier(q.id, p.id)))),
+              () => `${court(p.id)} ici : ${avis(c)}.\nPrix ${f(p.gain)}, clientèle ${pct(c)}, donc revenus ${f(M.gainQuartier(q.id, p.id))}. Chaleur ${f(p.expo)}.`);
+          })), el('p', { className: M.clients(q.id, ici) < 0.4 ? 'mauvais' : 'doux' }, `${court(ici)} : ${avis(M.clients(q.id, ici))}.`)));
+      });
+      if (suivantQ) vq.append(el('div', { className: 'quartier doux' }, el('h3', {}, M.nomQuartier(S, suivantQ.id)), el('p', {}, `S'ouvre au rang ${D.RANGS[suivantQ.rang].nom.toLowerCase()}. Un quartier de plus, c'est davantage de clients.`)));
+      const e = el('section', { className: 'bloc', 'data-aide': 'produits' }, el('h2', { className: 'titre' }, 'Tes fournisseurs'), el('p', { className: 'intro doux' }, 'Un nouveau produit est mis en vente là où il plaît le plus. Les autres quartiers gardent le leur.'));
+      const suite = D.PRODUITS.find((p) => p.rang > S.rang);
       D.PRODUITS.filter((p) => p.rang <= S.rang || p === suite).forEach((p) => {
-        const nom = M.nomProduit(S, p.id), actif = S.produit === p.id, su = M.connait(S, p.id);
-        const b = su ? bouton(actif ? 'En vente' : 'Vendre ça', agir(() => { M.vendre(S, p.id); sauver(); }), true) : bouton('Trouver un fournisseur', agir(() => { if (M.debloquerProduit(S, p.id)) { nouvelle('Tu vends désormais ' + nom + '.', p.dure ? 'mauvais' : 'bon'); sauver(); } }));
-        const l = ligne('', maj1(nom.replace(/^(de la |de l'|du |des )/, '')) + (p.dure ? ' (drogue dure)' : ''), b.b);
-        if (actif) l.e.classList.add('actif');
-        l.p.textContent = `${p.texte} Revenus ${f(p.gain)}, chaleur ${f(p.expo)}${p.trace ? `, +${p.trace} au dossier par descente` : ''}.`;
-        majs.push(() => su ? b.maj('', !actif) : b.maj(p.rang > S.rang ? 'au rang ' + D.RANGS[p.rang].nom.toLowerCase() : arg(M.coutProduit(S, p.id)) + ' propres', p.rang <= S.rang && S.propre >= M.coutProduit(S, p.id)));
+        const su = M.connait(S, p.id), b = su ? null : bouton('Trouver un fournisseur', agir(() => { if (M.debloquerProduit(S, p.id)) { const ou = M.quartiers(S).filter((q) => M.vendu(S, q.id) === p.id).map((q) => M.nomQuartier(S, q.id)); nouvelle(`Tu peux vendre ${M.nomProduit(S, p.id)}.${ou.length ? ' En vente ici : ' + ou.join(', ') + '.' : ''}`, 'bon'); sauver(); } }));
+        const l = ligne('', court(p.id) + (p.dure ? ' (drogue dure)' : ''), su ? el('span', { className: 'doux' }, 'Fournisseur trouvé') : b.b);
+        l.p.textContent = `${p.texte} Prix ${f(p.gain)}, chaleur ${f(p.expo)}${p.trace ? `, jusqu'à +${p.trace} au dossier par descente` : ''}.`;
+        if (b) { B.sur(b.b, () => 'Débloque ce produit pour tous tes quartiers. Rien ne t\'oblige à le vendre partout.' + (p.rang > S.rang ? rang(p.rang) : manque(M.coutProduit(S, p.id), 'propre')));
+          majs.push(() => b.maj(p.rang > S.rang ? 'au rang ' + D.RANGS[p.rang].nom.toLowerCase() : arg(M.coutProduit(S, p.id)) + ' propres', p.rang <= S.rang && S.propre >= M.coutProduit(S, p.id))); }
         e.append(l.e);
       });
-      return { e, maj: () => majs.forEach((x) => x()) };
+      return { e: el('div', {}, vq, e), maj: () => majs.forEach((x) => x()) };
     } },
 
     decisions: { nom: 'Décisions', badge: () => M.decisionsEnAttente(S).length, cle: () => S.rang + Object.keys(S.choix).join(), faire() {
       const att = M.decisionsEnAttente(S), e = el('div', { 'data-aide': 'decisions' });
       if (!att.length) e.append(el('h2', { className: 'titre' }, 'Rien à trancher'), el('p', { className: 'intro doux' }, 'À chaque nouveau grade, tes hommes attendent plusieurs décisions. Elles valent jusqu\'à ce que tu passes la main, ou que tu ailles en prison.'));
       else e.append(el('h2', { className: 'titre' }, D.RANGS[att[0].rang].nom), el('p', { className: 'intro' }, D.RANGS[att[0].rang].texte + ' Pas de retour en arrière, et pas de promotion tant que tout n\'est pas tranché.'));
-      att.forEach((d) => e.append(el('section', { className: 'decision' }, el('h2', {}, d.q), el('div', { className: 'choix' }, ...d.choix.map((c, i) => el('button', { type: 'button', clic: agir(() => { annoncer(M.decider(S, d.cle, i, rng)); sauver(); }) },
-        el('b', {}, c.nom), el('span', {}, (c.p ? chances(c.p) + '. ' : '') + decrire(c.ok)), c.ko ? el('span', { className: 'mauvais' }, 'Si ça rate : ' + decrire(c.ko).replace(/^./, (x) => x.toLowerCase())) : null))))));
+      att.forEach((d) => e.append(el('section', { className: 'decision' }, el('h2', {}, d.q), el('div', { className: 'choix' }, ...d.choix.map((c, i) => B.sur(el('button', { type: 'button', clic: agir(() => { annoncer(M.decider(S, d.cle, i, rng)); sauver(); }) },
+        el('b', {}, c.nom), el('span', {}, (c.p ? chances(c.p) + '. ' : '') + decrire(c.ok)), c.ko ? el('span', { className: 'mauvais' }, 'Si ça rate : ' + decrire(c.ko).replace(/^./, (x) => x.toLowerCase())) : null), () => preciser(c)))))));
       const prises = Object.entries(S.choix);
-      if (prises.length) e.append(el('h2', {}, 'Déjà tranché'), el('ul', { className: 'grille' }, ...prises.map(([k, c]) => {
-        const [r, i] = k.split('-'), q = X.PALIERS[r][i], o = q.choix[c.i];
-        return el('li', {}, el('b', {}, o.nom), el('p', { className: c.ok ? 'doux' : 'mauvais' }, decrireDurable(c.ok ? o.ok : o.ko)));
-      })));
+      if (prises.length) {
+        const cols = ['Grade', 'La question', 'Ton choix', 'Ce qui s\'est passé', 'Effet sur ta partie'];
+        e.append(el('h2', { className: 'titre' }, 'Ce que tu as décidé'), el('p', { className: 'intro doux' }, 'Ces effets durent jusqu\'à la prison, ou jusqu\'à ce que tu passes la main.'),
+          el('table', { className: 'historique' }, el('thead', {}, el('tr', {}, ...cols.map((c) => el('th', { scope: 'col' }, c)))),
+            el('tbody', {}, ...prises.sort(([a], [b]) => b.localeCompare(a)).map(([k, c]) => {
+              const [r, i] = k.split('-'), q = X.PALIERS[r][i], o = q.choix[c.i], x = c.ok ? o.ok : o.ko;
+              const issue = o.p ? (c.ok ? 'Pari réussi. ' : 'Pari raté. ') : '';
+              const cases = [D.RANGS[r].nom, q.q, el('b', {}, o.nom), el('span', {}, issue ? el('b', { className: c.ok ? 'bon' : 'mauvais' }, issue) : null, x.r), effetHistorique(x)];
+              return el('tr', {}, ...cases.map((v, n) => el('td', { 'data-col': cols[n] }, v)));
+            }))));
+      }
       return { e, maj() {} };
     } },
 
     facades: { nom: 'Blanchiment', cle: () => S.rang + S.ville + S.placements.map((p) => p.id), faire() {
       const majs = [], etat = el('p', { className: 'intro' }), lab = el('label', { htmlFor: 'part' });
       const range = el('input', { type: 'range', id: 'part', min: 0, max: 100, step: 5, value: Math.round(S.part * 100) });
+      B.sur(range, () => 'Plus tu blanchis, plus tu montes vite en grade, mais moins il te reste d\'argent sale pour acheter des affaires. Au-delà de la capacité de tes façades, pousser le curseur ne sert à rien.');
       range.addEventListener('input', () => { S.part = range.value / 100; rafraichir(); });
       const e = el('div', {}, el('h2', { className: 'titre' }, 'L\'argent sale ne paie pas tout'), etat, el('p', {}, lab), range);
       majs.push(() => {
@@ -151,18 +206,19 @@
       });
       const bloc = el('section', { className: 'bloc', }, el('h2', { className: 'titre' }, 'Les commerces'), el('p', { className: 'intro doux' }, 'Lents mais sûrs : ils blanchissent en continu, même en ton absence.'));
       M.FACADES.filter((f) => f.rang <= S.rang).reverse().forEach((f) => {
-        const ac = bouton('Acheter', agir(() => M.acheterFacade(S, f.id, qte))), l = ligne('0', M.nomFacade(S, f), ac.b); l.e.dataset.aide = f.id;
+        const ac = bouton('Acheter', agir(() => M.acheterFacade(S, f.id, qte))), l = ligne('0', M.nomFacade(S, f), ac.b); B.sur(ac.b, () => { const lot = M.lotFacade(S, f.id, qte); return `Tes façades pourront blanchir ${arg(M.gainFacade(S, f.id, lot.k))} de plus par seconde. Utile seulement si elles saturent.${manque(lot.cout, 'sale')}`; }); l.e.dataset.aide = f.id;
         majs.push(() => { const n = S.facades[f.id] || 0, lot = M.lotFacade(S, f.id, qte), pal = M.prochainPalier(n);
           mettre(l.num, nb(n)); l.e.classList.toggle('zero', !n); mettre(l.p, f.texte + (n && pal ? ` Double au niveau ${pal}.` : ''));
           ac.maj(arg(lot.cout), S.sale >= lot.cout, 'Acheter ' + lot.k); });
         bloc.append(l.e);
       });
-      const mises = segment([[0.1, '10 %'], [0.25, '25 %'], [0.5, '50 %'], [1, 'Tout']], () => mise, (v) => { mise = v; }, 'Part de l\'argent sale à miser');
+      const mises = segment([[0.1, '10 %', 'Mise prudente : un dixième de ta caisse sale.'], [0.25, '25 %', 'Un quart de ta caisse sale.'], [0.5, '50 %', 'La moitié de ta caisse sale.'], [1, 'Tout', 'Toute ta caisse sale. Tu ne pourras plus rien acheter avant d\'avoir regagné.']], () => mise, (v) => { mise = v; }, 'Part de l\'argent sale à miser');
       const pl = el('section', { className: 'bloc', 'data-aide': 'placements', style: 'margin-top:2rem' }, el('h2', { className: 'titre' }, 'Les placements'), el('p', { className: 'intro doux' }, 'Mise ton argent sale sur une activité : il ressort propre. Un carton le multiplie, un bide l\'avale et laisse une trace dans ton dossier.'),
         el('div', { className: 'tete' }, el('p', {}, 'Part de ta caisse à miser'), mises.e));
       majs.push(mises.maj);
       D.PLACEMENTS.filter((x) => x.rang <= S.rang).reverse().forEach((x) => {
         const b = bouton('Investir', agir(() => { M.placer(S, x.id, mise); sauver(); })), l = ligne('', M.nomPlacement(S, x.id), b.b), f = (v) => '×' + v.toLocaleString('fr-FR');
+        B.sur(b.b, () => { const m = S.sale * mise, en = S.placements.find((p) => p.id === x.id); return en ? 'Déjà lancé. L\'argent revient tout seul à la fin, même en ton absence.' : `Mise ${arg(m)} d'argent sale pendant ${duree(x.duree)}. Tu récupères en propre :\ncarton ${arg(m * x.carton[1])}, correct ${arg(m * x.correct[1])}, bide ${arg(m * x.bide)} et +${Math.round(x.trace * M.mods(S).preuve)} au dossier.`; });
         l.p.textContent = `Carton ${pct(x.carton[0])} (${f(x.carton[1])}), correct ${pct(x.correct[0])} (${f(x.correct[1])}), bide ${pct(1 - x.carton[0] - x.correct[0])} (${f(x.bide)})`;
         majs.push(() => { const en = S.placements.find((p) => p.id === x.id);
           b.maj(en ? `${arg(en.mise)}, ${duree(en.fin - S.t)}` : `${arg(S.sale * mise)}, ${duree(x.duree)}`, !en && S.sale * mise >= 1, en ? 'En cours' : 'Investir'); });
@@ -176,6 +232,7 @@
       const coups = el('section', { className: 'bloc', 'data-aide': 'coups' }, el('h2', { className: 'titre' }, 'Les coups'), el('p', { className: 'intro doux' }, 'Un lieutenant fidèle améliore les chances de son milieu. Un coup raté laisse des traces dans ton dossier. Ils continuent en ton absence.'));
       D.COUPS.filter((c) => M.rangCoup(c.id) <= S.rang).reverse().forEach((c) => {
         const b = bouton('Lancer', agir(() => M.lancerCoup(S, c.id))), l = ligne('', c.nom, b.b);
+        B.sur(b.b, () => S.coups.some((x) => x.id === c.id) ? 'Le coup est en cours. Il se termine tout seul, même en ton absence.' : `Gratuit à lancer. Réussi, il rapporte ${arg(M.gainCoup(S, c.id))} d'argent sale. Raté, il ajoute ${Math.round(c.chaleur / 2 * M.mods(S).preuve)} au dossier.${S.coups.length >= M.maxCoups(S) ? '\nTon équipe est déjà prise : attends la fin du coup en cours.' : ''}`);
         majs.push(() => { const en = S.coups.find((x) => x.id === c.id);
           mettre(l.p, `${arg(M.gainCoup(S, c.id))}, ${Math.round(M.chanceCoup(S, c.id) * 100)} % de réussite, chaleur +${nb(c.chaleur / 2)} si ça passe, +${c.chaleur} sinon`);
           b.maj(en ? duree(en.fin - S.t) : duree(c.duree), !en && S.coups.length < M.maxCoups(S), en ? 'En cours' : 'Lancer'); });
@@ -187,6 +244,7 @@
         if (r > S.rang + 1 && !la) return;
         const b = la ? bouton('Verser une prime', agir(() => M.prime(S, x.id)), true) : bouton('Recruter', agir(() => M.recruter(S, x.id)));
         const l = ligne('', x.nom, b.b);
+        B.sur(b.b, () => S.hommes[x.id] ? 'Loyauté +10. Plus il est loyal, plus son milieu rapporte et plus ses coups réussissent. Elle baisse d\'environ 12 points par heure.' + (S.hommes[x.id].loyaute >= 100 ? '\nIl est déjà au maximum.' : manque(M.coutPrime(S), 'propre')) : `Double tout de suite les revenus du milieu « ${M.M[x.milieu].nom.toLowerCase()} », et améliore les chances de ses coups.` + (r > S.rang ? rang(r) : manque(M.coutHomme(S, x.id), 'propre')));
         majs.push(() => { const o = S.hommes[x.id];
           if (o) { l.e.classList.remove('sans'); mettre(l.num, String(Math.round(o.loyaute))); l.num.className = 'n' + (o.loyaute < 25 ? ' mauvais' : ''); mettre(l.p, `${M.M[x.milieu].nom} ×${(1 + o.loyaute / 50).toFixed(1).replace('.', ',')}. ${x.texte}`); b.maj(arg(M.coutPrime(S)) + ' propres', S.propre >= M.coutPrime(S) && o.loyaute < 100); }
           else { mettre(l.p, `${M.M[x.milieu].nom}. ${x.texte}`); b.maj(r > S.rang ? 'au rang ' + D.RANGS[r].nom.toLowerCase() : arg(M.coutHomme(S, x.id)) + ' propres', r <= S.rang && S.propre >= M.coutHomme(S, x.id)); } });
@@ -198,6 +256,8 @@
     police: { nom: 'Police', cle: () => String(S.rang), faire() {
       const majs = [], ch = el('p', { className: 'intro' }), dos = el('p', { className: 'intro' });
       const et = bouton('Étouffer l\'affaire', agir(() => M.etouffer(S))), ne = bouton('Faire disparaître des pièces', agir(() => M.nettoyer(S)));
+      B.sur(et.b, () => 'Fait tomber la chaleur tout de suite, mais elle remontera vers son niveau naturel. Utile pour éviter une descente imminente.' + manque(M.coutEtouffer(S), 'propre'));
+      B.sur(ne.b, () => 'Retire 20 points de ton dossier et t\'éloigne du procès. Chaque usage rend le suivant plus cher.' + manque(M.coutNettoyer(S), 'propre'));
       const e = el('div', {}, el('section', { className: 'bloc', 'data-aide': 'chaleur' }, el('h2', { className: 'titre' }, 'La chaleur'), ch, et.b), el('section', { className: 'bloc', 'data-aide': 'dossier' }, el('h2', { className: 'titre' }, 'Ton dossier'), dos, ne.b));
       majs.push(() => {
         const c = M.cibleChaleur(S);
@@ -209,7 +269,7 @@
       });
       const b = el('section', { className: 'bloc' }, el('h2', { className: 'titre' }, 'Les contacts'), el('p', { className: 'intro doux' }, 'Chaque niveau abaisse la chaleur de 1,5 point, pour de bon. En prison, tu en gardes au moins la moitié.'));
       M.CONTACTS.filter((c) => c.rang <= S.rang + 1).forEach((c) => {
-        const k = bouton('Corrompre', agir(() => M.corrompre(S, c.id))), l = ligne('0', c.nom, k.b);
+        const k = bouton('Corrompre', agir(() => M.corrompre(S, c.id))), l = ligne('0', c.nom, k.b); B.sur(k.b, () => 'Baisse pour de bon la chaleur de 1,5 point. Un contact survit en partie à la prison.' + (c.rang > S.rang ? rang(c.rang) : (S.contacts[c.id] || 0) >= M.CONTACT_MAX ? '' : manque(M.coutContact(S, c.id), 'propre')));
         majs.push(() => { const n = S.contacts[c.id] || 0, x = M.coutContact(S, c.id); mettre(l.num, String(n)); mettre(l.p, c.texte); l.e.classList.toggle('zero', !n);
           k.maj(c.rang > S.rang ? 'au rang ' + D.RANGS[c.rang].nom.toLowerCase() : n >= M.CONTACT_MAX ? 'Au maximum' : arg(x) + ' propres', c.rang <= S.rang && n < M.CONTACT_MAX && S.propre >= x); });
         b.append(l.e);
@@ -225,13 +285,14 @@
       const v = el('section', { className: 'bloc' });
       D.VILLES.forEach((x) => {
         const ouverte = x.gen <= S.generation + 1, b = M.pointsHeritage(S) && ouverte ? sur('S\'y installer', 'Confirmer le départ', () => { const N = M.passerLaMain(S, x.id); if (N) { S = N; onglet = 'affaires'; nouvelle('Tout est à refaire, sauf le nom.', 'bon'); sauver(); rafraichir(); } }) : null;
+        if (b) B.sur(b, () => `Termine cette génération. Tu perds affaires, argent, grade, contacts et lieutenants, et tu gagnes ${M.pointsHeritage(S)} points d'héritage. Un second clic est demandé.`);
         const l = ligne(S.conquises.includes(x.id) ? '★' : '', `${x.nom}, ${x.annee}`, b);
         l.p.textContent = ouverte ? x.regle + (S.conquises.includes(x.id) ? ' Ville conquise.' : ' La conquérir : revenus ×1,5 pour toujours.') : `S'ouvre à la génération ${x.gen}.`;
         v.append(l.e);
       });
       const a = el('section', { className: 'bloc' }, el('h2', { className: 'titre' }, 'Ce qui se transmet')), reste = el('p', { className: 'intro' });
       a.append(reste); majs.push(() => mettre(reste, `${S.heritage} points à dépenser. Les dépenser ne réduit pas ton bonus de revenus.`));
-      D.ATOUTS.forEach((t) => { const b = bouton('Transmettre', agir(() => M.acheterAtout(S, t.id))), l = ligne('0', t.nom, b.b);
+      D.ATOUTS.forEach((t) => { const b = bouton('Transmettre', agir(() => M.acheterAtout(S, t.id))), l = ligne('0', t.nom, b.b); B.sur(b.b, () => 'Bonus permanent, gardé à chaque génération et même en prison.' + (S.heritage >= M.coutAtout(S, t.id) || (S.atouts[t.id] || 0) >= t.max ? '' : '\nIl te manque des points d\'héritage : passe la main pour en gagner.'));
         l.p.textContent = t.texte;
         majs.push(() => { const n = S.atouts[t.id] || 0, c = M.coutAtout(S, t.id); mettre(l.num, String(n)); l.e.classList.toggle('zero', !n); b.maj(n >= t.max ? 'Au maximum' : `${c} point${c > 1 ? 's' : ''}`, n < t.max && S.heritage >= c); });
         a.append(l.e); });
@@ -245,22 +306,31 @@
         el('h2', { className: 'titre', style: 'margin-top:2rem' }, `Succès, ${Object.keys(S.succes).length} sur ${D.SUCCES.length}`), el('p', { className: 'doux intro' }, 'Chacun augmente tes revenus de 2 %.'),
         el('ul', { className: 'grille' }, ...D.SUCCES.map((s) => el('li', { className: S.succes[s.id] ? '' : 'non' }, el('b', {}, (S.succes[s.id] ? '★ ' : '') + s.nom), el('br'), s.texte))),
         el('h2', { className: 'titre', style: 'margin-top:2rem' }, 'Comment ça marche'), el('ul', { className: 'grille' }, ...G.RESUME.map(([t, x]) => el('li', {}, el('b', {}, t), el('br'), x))),
-        el('div', { className: 'actions', style: 'justify-content:start;margin-top:.8rem' }, S.aideCoupee ? simple('Réactiver les conseils', () => { S.aideCoupee = 0; sauver(); rafraichir(); }) : simple('Revoir les conseils depuis le début', () => { S.aides = {}; sauver(); rafraichir(); })),
+        el('div', { className: 'actions', style: 'justify-content:start;margin-top:.8rem' }, S.aideCoupee ? simple('Réactiver les conseils', () => { S.aideCoupee = 0; sauver(); rafraichir(); }, 'Remet la barre de conseils en bas de l\'écran.') : simple('Revoir les conseils depuis le début', () => { S.aides = {}; sauver(); rafraichir(); }, 'Repasse les conseils que tu n\'as pas encore appliqués. Ta partie ne change pas.')),
         el('h2', { className: 'titre', style: 'margin-top:2rem' }, 'Sauvegarde'), el('p', { className: 'intro doux' }, 'La partie s\'enregistre seule dans ce navigateur. Pour changer d\'appareil, copie le code et colle-le là-bas.'), zone,
         el('div', { className: 'actions', style: 'justify-content:start;margin-top:.6rem' },
-          simple('Afficher mon code', () => { zone.value = btoa(unescape(encodeURIComponent(JSON.stringify(S)))); zone.select(); }),
+          simple('Afficher mon code', () => { zone.value = btoa(unescape(encodeURIComponent(JSON.stringify(S)))); zone.select(); }, 'Écrit ta partie sous forme de texte dans le cadre, à copier ailleurs.'),
           simple('Charger ce code', () => { let N = null; try { N = M.charger(decodeURIComponent(escape(atob(zone.value.trim())))); } catch { /* code illisible */ }
-            if (N) { S = N; nouvelle('Partie chargée.', 'bon'); sauver(); rafraichir(); } else nouvelle('Ce code est incomplet ou abîmé. Recopie-le en entier.', 'mauvais'); }),
-          sur('Effacer la partie', 'Tout effacer, vraiment', () => { effacer = true; localStorage.removeItem(CLE); location.reload(); })));
+            if (N) { S = N; nouvelle('Partie chargée.', 'bon'); sauver(); rafraichir(); } else nouvelle('Ce code est incomplet ou abîmé. Recopie-le en entier.', 'mauvais'); }, 'Remplace ta partie actuelle par celle du code collé dans le cadre.'),
+          B.sur(sur('Effacer la partie', 'Tout effacer, vraiment', () => { effacer = true; localStorage.removeItem(CLE); location.reload(); }), () => 'Supprime tout, dynastie comprise, et recommence du début. Un second clic est demandé.')));
       return { e, maj() {} };
     } },
   };
-  const simple = (t, f) => { const b = bouton(t, f, true); b.maj('', true); return b.b; };
-  function decrireDurable(e) { const { sale, propre, chaleur, dossier, loyaute, ...r } = e; return decrire(r) || 'Affaire classée.'; }
+  const simple = (t, f, aide) => { const b = bouton(t, f, true); b.maj('', true); return B.sur(b.b, () => aide); };
+  // Effets d'une décision passée : ce qui dure encore, puis ce qui a joué sur le moment (sans montants, ils ont changé depuis).
+  function effetHistorique(e) {
+    const { sale, propre, chaleur, dossier, loyaute, ...dure } = e, l = [];
+    if (sale || propre) l.push((sale || propre) > 0 ? 'argent gagné' : 'argent dépensé');
+    if (dossier) l.push(dossier > 0 ? 'dossier alourdi' : 'dossier allégé');
+    if (chaleur) l.push(chaleur > 0 ? 'chaleur en hausse' : 'chaleur en baisse');
+    if (loyaute) l.push(loyaute > 0 ? 'lieutenants plus loyaux' : 'lieutenants moins loyaux');
+    return [decrire(dure), l.length ? `Sur le moment : ${l.join(', ')}.` : ''].filter(Boolean).join(' ');
+  }
 
   function promotion(majs) {
     if (S.rang >= 8) return el('div', { className: 'promo' }, el('p', {}, `${M.V[S.ville].nom} t'appartient. Continue à l'enrichir, ou passe la main dans l'onglet Dynastie.`));
     const suiv = D.RANGS[S.rang + 1], mil = D.MILIEUX[S.rang + 1], b = bouton('Monter en grade', agir(() => { if (M.decisionsEnAttente(S).length) { aller('decisions'); return; } if (M.monter(S)) { nouvelle(`Te voilà ${suiv.nom.toLowerCase()}. Tes hommes attendent tes décisions.`, 'bon'); aller('decisions'); sauver(); } }));
+    B.sur(b.b, () => M.decisionsEnAttente(S).length ? 'Ouvre l\'onglet Décisions.' : `Te fait passer ${suiv.nom.toLowerCase()}${mil ? `, ouvre ${mil.nom.toLowerCase()} et de nouveaux commerces` : ''}. Tu gardes tout le reste, et tu devras prendre quelques décisions.${manque(M.coutRang(S), 'propre')}`);
     const p = el('p', { className: 'doux' }), i = el('i');
     majs.push(() => { const c = M.coutRang(S), n = M.decisionsEnAttente(S).length, d = M.debitBlanchi(S, M.revenu(S)) * (1 - M.commission(S));
       i.style.width = Math.min(100, S.propre / c * 100) + '%';
@@ -287,16 +357,32 @@
   // ---- Boucle d'affichage ------------------------------------------------
   function aller(id) { onglet = id; rafraichir(); $('contenu').scrollTop = 0; }
   const boutonsOnglets = {};
+  const AIDE_ONGLETS = {
+    affaires: 'Achète et améliore ce qui te rapporte de l\'argent sale, et monte en grade.',
+    produits: 'Choisis quoi vendre dans chaque quartier, selon ses clients.',
+    decisions: 'Les choix imposés par chaque grade. Le chiffre indique combien t\'attendent.',
+    facades: 'Transforme ton argent sale en argent propre, avec des commerces ou des placements.',
+    equipe: 'Lance des coups et recrute des lieutenants.',
+    police: 'Fais baisser la chaleur et ton dossier, et achète des contacts.',
+    dynastie: 'Passe la main à un héritier, change de ville et dépense tes points d\'héritage.',
+    carnet: 'Dernières nouvelles, succès, règles du jeu et sauvegarde.',
+  };
   function preparer() {
     const nav = $('onglets');
     for (const [id, v] of Object.entries(VUES)) {
       const sup = el('sup'), b = el('button', { type: 'button', role: 'tab', id: 'o-' + id, 'aria-controls': 'contenu', clic: () => aller(id) }, v.nom, sup);
-      boutonsOnglets[id] = { b, sup }; nav.append(b);
+      B.sur(b, () => AIDE_ONGLETS[id]); boutonsOnglets[id] = { b, sup }; nav.append(b);
     }
     nav.addEventListener('keydown', (e) => {
       const ids = Object.keys(VUES).filter((x) => G.ongletVisible(S, x)), d = { ArrowRight: 1, ArrowLeft: -1 }[e.key];
       if (!d) return; e.preventDefault(); aller(ids[(ids.indexOf(onglet) + d + ids.length) % ids.length]); boutonsOnglets[onglet].b.focus();
     });
+    B.sur($('deal'), () => `Chaque clic rapporte ${arg(M.gainDeal(S))} d'argent sale. Ce montant grandit avec tes revenus et ce que tu vends dans ton premier quartier. Cliquer sur la ville marche aussi.`);
+    B.sur($('sale'), () => 'Argent sale : ce que tes affaires et tes deals rapportent. Il achète des affaires et des commerces.');
+    B.sur($('debit'), () => { const rev = M.revenu(S); return `Ce qui entre vraiment dans ta caisse sale : ${arg(rev)} de revenus, moins ${arg(M.debitBlanchi(S, rev))} envoyés au blanchiment.`; });
+    B.sur($('propre'), () => { const l = M.debitBlanchi(S, M.revenu(S)) * (1 - M.commission(S)); return `Argent propre : il paie les grades, les améliorations, les lieutenants et la police. ${l > 0 ? `Tu en gagnes ${arg(l)} par seconde.` : 'Il te faut un commerce pour en gagner.'}`; });
+    B.sur($('j-chaleur'), () => `L'attention de la police. Elle se dirige vers ${Math.round(M.cibleChaleur(S))}. À 100, descente : une part de ta caisse saisie, un milieu fermé deux minutes et ton dossier qui grossit.\nPour la baisser : style discret, contacts, marchandise plus douce.`);
+    B.sur($('j-dossier'), () => 'Les preuves contre toi. Descentes, échecs et mauvais choix le remplissent. À 100, procès, et peut-être la prison.\nPour le baisser : garde la chaleur sous 35, ou fais disparaître des pièces dans l\'onglet Police.');
     const deal = (ev) => { if (S.justice) return; const g = M.dealer(S), r = $('scene').getBoundingClientRect(), f = el('span', {}, '+' + arg(g));
       const cx = ev.clientX ? ev.clientX - r.left : r.width / 2, cy = ev.clientY ? ev.clientY - r.top : r.height * 0.75;
       f.style.left = Math.min(r.width - 90, Math.max(8, cx - 20)) + 'px'; f.style.top = cy - 40 + 'px';
@@ -328,7 +414,7 @@
     if (!v) { $('appel').replaceChildren(); return; }
     const d = M.defEvt(v.id);
     $('appel').replaceChildren(el('div', { className: 'appel' }, el('h2', {}, M.texteEvt(S, d.qui)), el('p', {}, M.texteEvt(S, d.texte)),
-      el('div', { className: 'choix' }, ...d.choix.map((c, i) => el('button', { type: 'button', clic: agir(() => { annoncer(M.choisir(S, i, rng)); sauver(); }) }, el('b', {}, c.nom), c.p ? el('span', {}, chances(c.p) + ', un échec alourdit ton dossier') : null)))));
+      el('div', { className: 'choix' }, ...d.choix.map((c, i) => B.sur(el('button', { type: 'button', clic: agir(() => { annoncer(M.choisir(S, i, rng)); sauver(); }) }, el('b', {}, c.nom), c.p ? el('span', {}, chances(c.p) + ', un échec alourdit ton dossier') : null), () => consequences(c))))));
   }
   function jauge(id, v, seuil) { const j = $(id); mettre(j.querySelector('b'), Math.round(v) + ' / 100'); j.querySelector('u').style.width = v + '%'; j.classList.toggle('danger', v >= seuil); }
   function rafraichir() {
@@ -339,7 +425,7 @@
     mettre($('sale'), arg(S.sale));
     mettre($('debit'), `+${arg(rev - lav)} par seconde` + (mult !== 1 ? ` (×${mult.toLocaleString('fr-FR', { maximumFractionDigits: 1 })} en ce moment)` : '') + (M.retour(S) > 1 ? ', retour en ville ×3' : ''));
     mettre($('propre'), `${arg(S.propre)} propres`);
-    mettre($('deal'), S.justice ? 'Tu ne deales plus rien ici' : `Dealer ${M.nomProduit(S, S.produit)}, +${arg(M.gainDeal(S))}`); $('deal').disabled = !!S.justice;
+    mettre($('deal'), S.justice ? 'Tu ne deales plus rien ici' : `Dealer ${M.nomProduit(S, M.vendu(S, 'cite'))}, +${arg(M.gainDeal(S))}`); $('deal').disabled = !!S.justice;
     jauge('j-chaleur', S.chaleur, 75); jauge('j-dossier', S.dossier, 60);
     document.title = `${arg(S.sale)} | Empire du crime`;
     $('onglets').hidden = !!S.justice; $('onglets').style.display = S.justice ? 'none' : '';
@@ -353,7 +439,7 @@
     const cle = S.justice || onglet + '|' + VUES[onglet].cle();
     const saisie = onglet === 'carnet' && document.activeElement && document.activeElement.id === 'zone';
     if (cle !== cleVue && !(saisie && !S.justice)) { cleVue = cle; vue = S.justice ? { e: JUSTICE[S.justice](), maj() {} } : VUES[onglet].faire(); $('contenu').replaceChildren(vue.e); }
-    vue.maj(); majAppel(); majGuide();
+    vue.maj(); majAppel(); majGuide(); B.rafraichir();
   }
 
   // ---- Temps et sauvegarde -----------------------------------------------
@@ -374,7 +460,7 @@
     S = (brut && M.charger(brut)) || M.nouveau();
     nouvelle(brut ? 'Content de te revoir.' : 'Bienvenue. Tout le monde commence en bas.');
     if (brut) { try { const q = JSON.parse(brut).quand, dt = (Date.now() - q) / 1000; if (dt > 30) retourAbsence(dt); } catch { /* sauvegarde illisible */ } }
-    preparer(); document.documentElement.dataset.ville = S.ville; window.Scene.init($('ville')); rafraichir();
+    B.init(() => { if (S.aides.bulles !== 2) G.passer(S, 'bulles'); }); preparer(); document.documentElement.dataset.ville = S.ville; window.Scene.init($('ville')); rafraichir();
     dernier = Date.now(); setInterval(avancer, 200); setInterval(sauver, 10000);
     addEventListener('pagehide', sauver); document.addEventListener('visibilitychange', () => { if (document.hidden) sauver(); });
     let prec = 0; const image = (t) => { if (t - prec > 90) { prec = t; window.Scene.dessiner(S, t); } requestAnimationFrame(image); }; requestAnimationFrame(image);

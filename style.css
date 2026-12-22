@@ -51,7 +51,14 @@ button { cursor: pointer; }
 /* Le panneau */
 #panneau { display: flex; flex-direction: column; min-width: 0; min-height: 0; }
 #onglets { display: flex; gap: .25rem; padding: .9rem 1.5rem 0; overflow-x: auto; border-bottom: 2px solid var(--carte); }
-.ligne.actif { box-shadow: inset 4px 0 var(--accent); padding-left: 1rem; }
+.quartier { padding: .9rem 0; border-top: 1px solid var(--carte); }
+.quartier h3 { font-size: 1rem; font-weight: 650; }
+.quartier p { font-size: .925rem; }
+.etal { display: flex; flex-wrap: wrap; gap: .5rem; margin: .6rem 0 .4rem; }
+.etal button { min-width: 5.6rem; padding: .4rem .8rem; border: 2px solid color-mix(in srgb, var(--doux) 45%, transparent); border-radius: 8px; background: none; text-align: left; line-height: 1.25; }
+.etal b { display: block; font-weight: 650; }
+.etal small { font-size: .85rem; }
+.etal button[aria-pressed=true] { background: var(--accent); border-color: var(--accent); color: var(--sur-accent); }
 #onglets button { flex: none; padding: .55rem .62rem .7rem; background: none; border: 0; border-bottom: 3px solid transparent; color: var(--doux); font-weight: 600; }
 #onglets button[aria-selected=true] { color: var(--encre); border-color: var(--accent); }
 #onglets button:focus-visible { outline-offset: -3px; }
@@ -104,6 +111,17 @@ textarea { width: 100%; max-width: 46rem; height: 5rem; padding: .6rem; backgrou
 .verdict { max-width: 46rem; padding-top: 1.5rem; }
 .verdict .titre { font-size: clamp(2.2rem, 4vw, 3.4rem); }
 
+.historique { width: 100%; border-collapse: collapse; font-size: .925rem; line-height: 1.4; }
+.historique th { padding: .4rem .9rem .4rem 0; text-align: left; font-weight: 600; color: var(--doux); }
+.historique td { padding: .7rem .9rem .7rem 0; vertical-align: top; border-top: 1px solid var(--carte); }
+.historique td:first-child { white-space: nowrap; }
+
+#bulle { position: fixed; z-index: 10; left: 0; top: 0; width: max-content; max-width: min(21rem, calc(100vw - 16px)); padding: .6rem .8rem; border-radius: 8px; background: var(--ombre); color: var(--titre); font-size: .925rem; line-height: 1.4; white-space: pre-line; pointer-events: none; box-shadow: 0 6px 22px rgb(0 0 0 / .4); border: 1px solid color-mix(in srgb, var(--titre) 25%, transparent); }
+#bulle[hidden] { display: none; }
+#affiche p[data-bulle] { width: fit-content; pointer-events: auto; }
+[data-bulle]:not(button, input) { cursor: help; }
+button { -webkit-touch-callout: none; user-select: none; -webkit-user-select: none; }
+
 /* Le conseil : sous le contenu, il n'en décale jamais les boutons */
 #guide { display: flex; align-items: center; justify-content: space-between; gap: .4rem 1.25rem; padding: .8rem 1.75rem; background: var(--carte); border-top: 3px solid var(--accent); }
 #guide[hidden] { display: none; }
@@ -129,5 +147,10 @@ textarea { width: 100%; max-width: 46rem; height: 5rem; padding: .6rem; backgrou
   .ligne.sans { grid-template-columns: 1fr; }
   .ligne.sans .actions { grid-column: 1; }
   .promo { grid-template-columns: 1fr; }
+  /* Sur téléphone, chaque ligne du tableau devient une fiche, avec le nom de la colonne devant */
+  .historique thead { display: none; }
+  .historique tr { display: block; padding: .7rem 0; border-top: 1px solid var(--carte); }
+  .historique td, .historique td:first-child { display: grid; grid-template-columns: 7rem 1fr; gap: .75rem; padding: .2rem 0; border: 0; white-space: normal; }
+  .historique td::before { content: attr(data-col); color: var(--doux); }
 }
 @media (prefers-reduced-motion: reduce) { .vise { animation: none; } #flottants span { animation-duration: .01s; } .jauge u { transition: none; } }

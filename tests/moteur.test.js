@@ -57,6 +57,18 @@ test('commerces : kebab dès le début, barber shop au rang suivant, anciens pri
   M.FACADES.filter((f) => !['kebab', 'barber'].includes(f.id)).forEach((f, i) => { assert.equal(f.rang, i); assert.equal(f.cout, 5 * M.AFFAIRES[i * 3].cout); });
 });
 
+test('les prévisions des bulles disent vrai et ne modifient rien', () => {
+  const S = riche(1); S.facades.laverie = 9; const copie = JSON.stringify(S);
+  const g = M.gainAffaire(S, 'rue0', 15), f = M.gainFacade(S, 'laverie', 1), a = M.gainAmelio(S, 'rue1'), att = M.attentePour({ ...S, sale: 0 }, 'sale', 1000);
+  assert.equal(JSON.stringify(S), copie);
+  const proche = (x, y) => assert.ok(Math.abs(x - y) <= Math.abs(y) * 1e-9, x + ' / ' + y);
+  let r = M.revenuBase(S); M.acheterAffaire(S, 'rue0', 15); proche(g, M.revenuBase(S) - r);
+  const T = JSON.parse(copie); r = M.capacite(T); M.acheterFacade(T, 'laverie', 1); proche(f, M.capacite(T) - r);
+  const U = JSON.parse(copie); r = M.revenuBase(U); M.ameliorer(U, 'rue1'); proche(a, M.revenuBase(U) - r);
+  const W = JSON.parse(copie); W.sale = 0; proche(att, 1000 / (M.revenu(W) - M.debitBlanchi(W, M.revenu(W))));
+  assert.equal(M.attentePour(M.nouveau(), 'propre', 5), Infinity);
+});
+
 test('la promotion attend que toutes les décisions soient prises', () => {
   const S = riche(0);
   assert.ok(M.monter(S)); assert.equal(M.decisionsEnAttente(S).length, 3);
@@ -137,20 +149,34 @@ test('placement : la mise part sale, revient propre, et un bide marque le dossie
   assert.equal(b.propre, 75); assert.ok(b.dossier > 0);
 });
 
-test('marchandise : à débloquer selon le rang, rapporte plus et chauffe plus', () => {
-  M.D.PRODUITS.forEach((p) => assert.equal(p.noms.length, M.D.VILLES.length));
+test('marchandise : fournisseur selon le rang, mise en vente là où elle plaît, sans toucher aux autres quartiers', () => {
+  [...M.D.PRODUITS, ...M.D.QUARTIERS].forEach((x) => assert.equal(x.noms.length, M.D.VILLES.length));
+  M.D.QUARTIERS.forEach((q) => assert.equal(q.clients.length, M.D.PRODUITS.length));
   const S = riche(0);
-  assert.equal(M.debloquerProduit(S, 'coke'), false, 'rang trop bas'); assert.equal(M.vendre(S, 'shit'), false, 'pas de fournisseur');
-  S.rang = 2; S.affaires.contrebande0 = 10;
-  const rev = M.revenuAffaire(S, M.AFFAIRES[0]), ex = M.exposition(S, 'rue'), cas = M.exposition(S, 'casse');
-  assert.ok(M.debloquerProduit(S, 'coke')); assert.equal(S.produit, 'coke');
-  assert.ok(Math.abs(M.revenuAffaire(S, M.AFFAIRES[0]) / rev - 3.8) < 1e-9); assert.ok(Math.abs(M.exposition(S, 'rue') / ex - 1.8) < 1e-9); assert.equal(M.exposition(S, 'casse'), cas);
-  assert.ok(M.vendre(S, 'herbe')); assert.ok(Math.abs(M.revenuAffaire(S, M.AFFAIRES[0]) - rev) < 1e-9);
-  const X = M.charger(JSON.stringify({ v: 1, produit: 'coke' })); assert.equal(X.produit, 'herbe');
+  assert.equal(M.effetMarche(S, 'gain'), 1); assert.equal(M.effetMarche(S, 'expo'), 1);
+  assert.equal(M.debloquerProduit(S, 'coke'), false, 'rang trop bas'); assert.equal(M.vendre(S, 'cite', 'shit'), false, 'pas de fournisseur');
+  S.rang = 2; assert.ok(M.debloquerProduit(S, 'shit')); M.vendre(S, 'cite', 'shit'); assert.ok(M.debloquerProduit(S, 'coke'));
+  assert.equal(M.vendu(S, 'boites'), 'coke'); assert.equal(M.vendu(S, 'cite'), 'shit');
+  assert.equal(M.vendre(S, 'beaux', 'coke'), false, 'quartier fermé');
+});
+
+test('vendre du dur partout fait perdre des clients : adapter chaque quartier rapporte plus et chauffe moins', () => {
+  const S = riche(5); M.D.PRODUITS.forEach((p) => { S.produits[p.id] = 1; });
+  const mettre = (f) => { M.quartiers(S).forEach((q) => M.vendre(S, q.id, f(q.id))); return [M.revenuBase(S), M.exposition(S, 'rue')]; };
+  const mieux = (q) => [...M.D.PRODUITS].sort((x, y) => M.gainQuartier(q, y.id) - M.gainQuartier(q, x.id))[0].id;
+  const mixte = mettre(mieux), choix = new Set(Object.values(S.ventes)); assert.ok(choix.size >= 4, [...choix].join());
+  for (const p of M.D.PRODUITS) assert.ok(mettre(() => p.id)[0] < mixte[0], p.id);
+  assert.ok(mettre(() => 'crack')[1] > mixte[1]); assert.ok(M.vendDur(S)); mettre(() => 'herbe'); assert.ok(!M.vendDur(S));
+});
+
+test('une ancienne sauvegarde à produit unique est répartie par quartier, une vente inconnue est écartée', () => {
+  const S = M.charger(JSON.stringify({ v: 1, rang: 3, produit: 'coke', produits: { shit: 1, cachets: 1, coke: 1, heroine: 1 } }));
+  assert.equal(S.ventes.cite, 'shit'); assert.equal(S.ventes.boites, 'coke'); assert.ok(!Object.values(S.ventes).includes('heroine'));
+  assert.deepEqual(M.charger(JSON.stringify({ v: 1, ventes: { cite: 'crack', zzz: 'herbe', campus: 3 } })).ventes, {});
 });
 
 test('les évènements de drogue dure ne tombent que si on en vend', () => {
-  const tires = (produit) => { const S = riche(3); S.produit = produit; const vus = new Set(); for (let i = 0; i < 400; i++) { M.tirerEvenement(S, () => (i % 40) / 40); vus.add(S.evenement.id); } return vus; };
+  const tires = (produit) => { const S = riche(3); S.produits[produit] = 1; S.ventes.boites = produit; const vus = new Set(); for (let i = 0; i < 400; i++) { M.tirerEvenement(S, () => (i % 40) / 40); vus.add(S.evenement.id); } return vus; };
   assert.ok(!tires('herbe').has('overdose')); assert.ok(tires('coke').has('overdose'));
 });
 

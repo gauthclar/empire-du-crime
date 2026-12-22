@@ -25,7 +25,8 @@ function jouer(S) {
   for (const d of M.decisionsEnAttente(S)) M.decider(S, d.cle, Math.floor(rng() * d.choix.length), rng);
   if (!process.env.IMPRUDENT && S.dossier > 60) M.nettoyer(S);
   for (const p of M.D.PRODUITS) if (M.coutProduit(S, p.id) < M.coutRang(S) * 0.1) M.debloquerProduit(S, p.id);
-  M.D.PRODUITS.filter((p) => M.connait(S, p.id)).some((p) => { M.vendre(S, p.id); return M.cibleChaleur(S) > 85; }) && M.cibleChaleur(S) > 95 && M.vendre(S, 'herbe');
+  const connus = M.D.PRODUITS.filter((p) => M.connait(S, p.id)), chaud = M.cibleChaleur(S) > 95;
+  for (const q of M.quartiers(S)) M.vendre(S, q.id, chaud ? 'herbe' : connus.slice().sort((x, y) => M.gainQuartier(q.id, y.id) - M.gainQuartier(q.id, x.id))[0].id);
   M.monter(S);
   for (const h of M.D.HOMMES) if (!S.hommes[h.id] && M.coutHomme(S, h.id) < M.coutRang(S) * 0.3) M.recruter(S, h.id);
   for (const a of M.AFFAIRES) if (M.coutAmelio(S, a.id) < Math.min(M.coutRang(S), 1e99) * 0.1) M.ameliorer(S, a.id);

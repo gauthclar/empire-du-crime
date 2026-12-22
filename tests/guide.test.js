@@ -7,12 +7,14 @@ test('les premiers conseils se suivent quand le joueur fait ce qui est demandé'
   const S = M.nouveau(); assert.equal(id(S), 'deal');
   for (let i = 0; i < 10; i++) M.dealer(S);
   assert.equal(id(S), 'guetteur'); M.acheterAffaire(S, 'rue0', 1);
+  assert.equal(id(S), 'bulles'); G.passer(S, 'bulles');
   assert.equal(id(S), 'palier'); S.affaires.rue0 = 10;
   assert.equal(id(S), 'laverie'); assert.ok(G.ongletVisible(S, 'facades')); S.facades.laverie = 1;
   assert.equal(id(S), 'amelio'); S.amelio.rue0 = 1;
   assert.equal(id(S), 'produit'); assert.ok(G.ongletVisible(S, 'produits')); S.propre = 100; assert.ok(M.debloquerProduit(S, 'shit'));
   assert.equal(id(S), 'grade'); S.rang = 1;
   assert.equal(id(S), 'decisions'); M.decisionsEnAttente(S).forEach((d) => M.decider(S, d.cle, 0, () => 0));
+  assert.equal(id(S), 'quartier'); assert.ok(M.vendre(S, 'campus', 'shit'));
   assert.equal(id(S), 'coup'); M.lancerCoup(S, 'recette');
   assert.equal(id(S), 'homme'); S.hommes.momo = { loyaute: 50 };
   assert.equal(id(S), 'placement'); S.sale = 100; M.placer(S, 'musique', 0.5);
