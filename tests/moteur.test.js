@@ -146,6 +146,13 @@ test('les évènements de drogue dure ne tombent que si on en vend', () => {
   assert.ok(!tires('herbe').has('overdose')); assert.ok(tires('coke').has('overdose'));
 });
 
+test('scooter doré : gros gain si le vol réussit, dossier alourdi sinon, texte adapté à chaque ville', () => {
+  const voler = (rng, ville) => { const S = riche(1); S.sale = 0; if (ville) S.ville = ville; S.evenement = { id: 'scooter', homme: null }; return [S, M.revenuBase(S), M.choisir(S, 0, rng)]; };
+  const [a, rev] = voler(oui); assert.ok(a.sale >= 480 * rev); assert.equal(a.dossier, 0);
+  const [b] = voler(non); assert.equal(b.sale, 0); assert.ok(b.dossier > 0);
+  M.D.VILLES.forEach((v) => { const t = voler(oui, v.id)[2].texte; assert.ok(t.includes(v.dore) && !t.includes('{'), t); });
+});
+
 test('sauvegarde : aller-retour fidèle, et données abîmées écartées', () => {
   const S = riche(4); toutDecider(S); S.hommes = { momo: { loyaute: 40 } }; S.justice = 'proces';
   assert.deepEqual(JSON.parse(JSON.stringify(M.charger(JSON.stringify(S)))), JSON.parse(JSON.stringify(S)));

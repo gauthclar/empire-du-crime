@@ -347,7 +347,9 @@
     S.evenement = { id: e.id, homme: e.homme ? ids[Math.floor(rng() * ids.length)] : null };
     S.dernierEvt = e.id;
   }
-  function texteEvt(S, txt) { const h = S.evenement && S.evenement.homme; return h ? txt.replaceAll('{h}', H[h].nom) : txt; }
+  function texteEvt(S, txt) {
+    txt = txt.replaceAll('{dore}', V[S.ville].dore);
+    const h = S.evenement && S.evenement.homme; return h ? txt.replaceAll('{h}', H[h].nom) : txt; }
   function choisir(S, i, rng) {
     if (!S.evenement || S.justice) return null;
     const c = defEvt(S.evenement.id).choix[i];
