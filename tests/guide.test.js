@@ -14,7 +14,9 @@ test('les premiers conseils se suivent quand le joueur fait ce qui est demandé'
   assert.equal(id(S), 'produit'); assert.ok(G.ongletVisible(S, 'produits')); S.propre = 100; assert.ok(M.debloquerProduit(S, 'shit'));
   assert.equal(id(S), 'grade'); S.rang = 1;
   assert.equal(id(S), 'decisions'); M.decisionsEnAttente(S).forEach((d) => M.decider(S, d.cle, 0, () => 0));
+  assert.equal(id(S), 'carte'); assert.ok(G.ongletVisible(S, 'carte')); M.Z.donner(S, 2);
   assert.equal(id(S), 'quartier'); assert.ok(M.vendre(S, 'campus', 'shit'));
+  assert.equal(id(S), 'armes'); S.arsenal.battes = 1;
   assert.equal(id(S), 'coup'); M.lancerCoup(S, 'recette');
   assert.equal(id(S), 'homme'); S.hommes.momo = { loyaute: 50 };
   assert.equal(id(S), 'placement'); S.sale = 100; M.placer(S, 'musique', 0.5);
@@ -36,7 +38,7 @@ test('passer, couper, et se souvenir après la sauvegarde ou la prison', () => {
 });
 
 test('chaque conseil vise un onglet déjà visible au moment où il s\'affiche', () => {
-  const S = M.nouveau(); assert.deepEqual(['affaires', 'produits', 'facades', 'decisions', 'equipe', 'police', 'dynastie', 'carnet'].filter((o) => G.ongletVisible(S, o)), ['affaires', 'carnet']);
+  const S = M.nouveau(); assert.deepEqual(['affaires', 'carte', 'produits', 'facades', 'decisions', 'equipe', 'arsenal', 'police', 'dynastie', 'carnet'].filter((o) => G.ongletVisible(S, o)), ['affaires', 'carnet']);
   S.chaleur = 55; assert.ok(G.ongletVisible(S, 'police')); S.chaleur = 0;
   S.rang = 1; assert.ok(G.ongletVisible(S, 'equipe')); assert.ok(!G.ongletVisible(S, 'dynastie'));
   S.rang = 5; assert.ok(G.ongletVisible(S, 'dynastie'));

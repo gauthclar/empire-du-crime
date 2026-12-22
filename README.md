@@ -1,6 +1,6 @@
 # Empire du crime
 
-Un jeu idle en navigateur : tu commences petit dealer, tu finis parrain. Ou en prison.
+Un jeu de gestion en navigateur : tu commences petit dealer, tu finis parrain. Ou en prison.
 
 ## Jouer
 
@@ -11,7 +11,10 @@ La partie est enregistrée dans le navigateur (code d'export dans l'onglet Carne
 
 - 9 grades, 8 milieux, 24 affaires. Chaque grade ouvre un milieu et impose deux ou trois décisions durables.
 - La marchandise se choisit quartier par quartier : le dur se vend cher, mais fait fuir une partie des clients et attire la police.
+- Les armes et les véhicules servent à la guerre, aux coups et à la contrebande.
+- La carte compte 12 zones et trois clans rivaux : achat, guerre, trêves, alliances. Il faut toute la ville pour devenir parrain.
 - L'argent sale achète les affaires ; l'argent propre, blanchi par les façades, achète tout le reste.
+- Chaque commerce appartient à un patron qu'il faut convaincre (cadeau, offre, corruption, menace), et chaque produit à un fournisseur à entretenir.
 - Pour blanchir : des commerces (sûrs, en continu) ou des placements (rap, boxe, cinéma...), plus risqués et plus rentables.
 - La **chaleur** à 100 provoque une descente. Le **dossier** à 100 provoque un procès, et souvent la prison :
   on repart de presque zéro, avec une partie des contacts, les lieutenants fidèles et des revenus triplés
@@ -21,6 +24,9 @@ La partie est enregistrée dans le navigateur (code d'export dans l'onglet Carne
 ## Code
 
 - `js/donnees.js`, `js/decisions.js` : tout le contenu (textes, villes, évènements, décisions).
+- `js/territoire.js` : la carte, les clans, la guerre et la diplomatie.
+- `js/arsenal.js` : armes et véhicules.
+- `js/personnes.js` : patrons et fournisseurs, leurs caractères et leurs répliques.
 - `js/moteur.js` : les règles, sans affichage. Les réglages d'équilibrage sont dans `EQ`.
 - `js/guide.js` : les conseils de départ et l'apparition progressive des onglets.
 - `js/bulles.js` : les bulles d'aide (survol, clavier, appui long).

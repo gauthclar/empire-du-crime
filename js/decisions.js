@@ -36,9 +36,9 @@
         { nom: 'Le quartier', ok: { r: 'Salle pleine, videurs débordés.', m: { nuit: 2.5 }, expo: 1.1 } },
         { nom: 'Les flics du secteur', p: 0.6, ok: { r: 'Ils ont leur table. Et toi, la paix.', m: { nuit: 1.3 }, preuve: 0.7 }, ko: { r: 'L\'un d\'eux ne buvait que de l\'eau, et retenait tout.', m: { nuit: 1.3 }, dossier: 25 } }] },
       { q: 'Les frères Casta veulent la guerre.', choix: [
-        { nom: 'La leur donner', p: 0.55, ok: { r: 'Il n\'y a plus de frères Casta en ville.', tout: 1.5, chaleur: 20 }, ko: { r: 'Trois semaines de sirènes, et des photos de toi partout.', tout: 1.1, dossier: 28, chaleur: 25 } },
+        { nom: 'La leur donner', p: 0.55, ok: { r: 'Les frères Casta rasent les murs. Les tiens.', tout: 1.5, chaleur: 20 }, ko: { r: 'Trois semaines de sirènes, et des photos de toi partout.', tout: 1.1, dossier: 28, chaleur: 25 } },
         { nom: 'Proposer un mariage', ok: { r: 'Ta cousine et l\'aîné. Le buffet était neutre.', tout: 1.15, loyaute: 10 } },
-        { nom: 'Les dénoncer', ok: { r: 'Ils tombent. Tes hommes savent comment.', tout: 1.3, loyaute: -20 } }] },
+        { nom: 'Les dénoncer', ok: { r: 'La moitié de la bande tombe. Tes hommes savent comment.', tout: 1.3, loyaute: -20 } }] },
       { q: 'Qui tient ta comptabilité ?', choix: [
         { nom: 'Un vrai comptable', ok: { r: 'Tout est écrit. Magnifiquement écrit.', com: -6, preuve: 1.25 } },
         { nom: 'Toi, de tête', ok: { r: 'Rien sur le papier, quelques oublis.', preuve: 0.8, com: 2 } }] },

@@ -4,7 +4,7 @@ const M = require('../js/moteur.js');
 const oui = () => 0, non = () => 0.999;
 
 function riche(rang) {
-  const S = M.nouveau(); S.rang = rang; S.rangMax = rang; S.sale = S.propre = 1e30;
+  const S = M.nouveau(); S.rang = rang; S.rangMax = rang; M.Z.donner(S, M.G.BESOIN[rang + 1] || 12); S.sale = S.propre = 1e30;
   M.AFFAIRES.filter((a) => a.rang <= rang).forEach((a) => { S.affaires[a.id] = 10; });
   return S;
 }
@@ -51,14 +51,13 @@ test('le blanchiment convertit moins la commission', () => {
 
 test('commerces : kebab dès le début, barber shop au rang suivant, anciens prix inchangés', () => {
   const S = M.nouveau(); S.sale = 1e6;
-  assert.ok(M.acheterFacade(S, 'kebab', 1)); assert.ok(M.capacite(S) > 0);
-  assert.equal(M.acheterFacade(S, 'barber', 1), false); S.rang = 1; assert.ok(M.acheterFacade(S, 'barber', 1));
+  assert.ok(M.patronAttend(S, 'kebab')); assert.ok(!M.patronAttend(S, 'barber')); S.rang = 1; assert.ok(M.patronAttend(S, 'barber'));
   M.FACADES.forEach((f) => { if (f.noms) assert.equal(f.noms.length, M.D.VILLES.length); });
   M.FACADES.filter((f) => !['kebab', 'barber'].includes(f.id)).forEach((f, i) => { assert.equal(f.rang, i); assert.equal(f.cout, 5 * M.AFFAIRES[i * 3].cout); });
 });
 
 test('les prévisions des bulles disent vrai et ne modifient rien', () => {
-  const S = riche(1); S.facades.laverie = 9; const copie = JSON.stringify(S);
+  const S = riche(1); S.facades.laverie = 9; S.locaux.laverie = 1; const copie = JSON.stringify(S);
   const g = M.gainAffaire(S, 'rue0', 15), f = M.gainFacade(S, 'laverie', 1), a = M.gainAmelio(S, 'rue1'), att = M.attentePour({ ...S, sale: 0 }, 'sale', 1000);
   assert.equal(JSON.stringify(S), copie);
   const proche = (x, y) => assert.ok(Math.abs(x - y) <= Math.abs(y) * 1e-9, x + ' / ' + y);
@@ -69,11 +68,41 @@ test('les prévisions des bulles disent vrai et ne modifient rien', () => {
   assert.equal(M.attentePour(M.nouveau(), 'propre', 5), Infinity);
 });
 
+test('patrons : aucun commerce sans négocier, limite par local, moyens usés par la répétition', () => {
+  const S = M.nouveau(); S.sale = S.propre = 1e9;
+  assert.equal(M.acheterFacade(S, 'laverie', 1), false);
+  let n = 0; while (M.patronAttend(S, 'laverie') && n++ < 20) { const p = M.patron(S, 'laverie'), moyen = n % 2 ? 'cadeau' : 'offre'; const r = M.negocier(S, 'laverie', moyen, non); assert.ok(r); if (!r.vendu) { assert.equal(M.negocier(S, 'laverie', 'offre', non), null, 'il réfléchit'); assert.ok(M.effetNego(S, 'laverie', moyen) < p.temper.effet[moyen]); } S.t += 60; }
+  assert.equal(S.locaux.laverie, 1); assert.equal(S.facades.laverie, 1); assert.equal(S.negos.laverie, undefined);
+  assert.ok(M.acheterFacade(S, 'laverie', 'max')); assert.equal(S.facades.laverie, 10);
+  assert.ok(M.patronAttend(S, 'laverie')); assert.equal(M.acheterFacade(S, 'laverie', 1), false);
+});
+
+test('menacer : gratuit, mais un raté braque le patron et laisse des traces', () => {
+  const S = riche(1), r0 = M.patron(S, 'kebab').r, argent = S.sale;
+  const r = M.negocier(S, 'kebab', 'menacer', oui); assert.equal(r.reussi, false);
+  assert.equal(S.sale, argent); assert.ok(M.patron(S, 'kebab').r > r0); assert.ok(S.dossier > 0 && S.chaleur > 0);
+  const T = riche(1); assert.ok(M.negocier(T, 'kebab', 'menacer', non).reussi); assert.equal(T.dossier, 0); assert.ok(!T.negos.kebab || T.negos.kebab.r < r0);
+});
+
+test('fournisseurs : la confiance paie, s\'use sans jamais couper seule, et se perd par la force', () => {
+  const S = riche(1); S.fournisseurs = {}; const base = M.effetMarche(S, 'gain');
+  M.gererFournisseur(S, 'herbe', 'cadeau', oui); assert.ok(M.effetMarche(S, 'gain') > base);
+  assert.ok(M.gererFournisseur(S, 'herbe', 'negocier', oui).reussi); assert.equal(M.gererFournisseur(S, 'herbe', 'negocier', oui), null, 'il faut attendre');
+  for (let i = 0; i < 400; i++) M.tick(S, 60, () => 0.5); assert.equal(S.fournisseurs.herbe.rel, 35); assert.ok(!M.coupe(S, 'herbe'));
+  assert.equal(M.gererFournisseur(S, 'herbe', 'menacer', oui).reussi, false); assert.ok(M.coupe(S, 'herbe')); assert.equal(M.effetMarche(S, 'gain'), 0);
+  S.sale = S.propre = 1e30; M.gererFournisseur(S, 'herbe', 'changer', oui); assert.ok(!M.coupe(S, 'herbe')); assert.equal(S.fournisseurs.herbe.marge, 0);
+});
+
+test('une sauvegarde d\'avant les patrons garde ses commerces', () => {
+  const S = M.charger(JSON.stringify({ v: 1, rang: 2, facades: { laverie: 30, kebab: 10 } }));
+  assert.equal(S.locaux.laverie, 3); assert.equal(S.locaux.kebab, 1); assert.equal(S.facades.laverie, 30);
+});
+
 test('la promotion attend que toutes les décisions soient prises', () => {
   const S = riche(0);
   assert.ok(M.monter(S)); assert.equal(M.decisionsEnAttente(S).length, 3);
   assert.equal(M.monter(S), false);
-  toutDecider(S); assert.ok(M.monter(S)); assert.equal(S.rang, 2);
+  toutDecider(S); assert.equal(M.monter(S), false, 'il manque une zone'); M.Z.donner(S, 2); assert.ok(M.monter(S)); assert.equal(S.rang, 2);
 });
 
 test('une décision agit durablement et ne se prend qu\'une fois', () => {
@@ -100,7 +129,7 @@ test('la prison remet presque tout à zéro mais garde contacts et fidèles', ()
   assert.equal(N.rang, 0); assert.equal(N.sale, 0); assert.equal(N.propre, 0);
   assert.deepEqual(N.affaires, {}); assert.deepEqual(N.choix, {});
   assert.deepEqual(N.contacts, { agent: 3, greffier: 1 });
-  assert.deepEqual(Object.keys(N.hommes), ['momo']);
+  assert.deepEqual(Object.keys(N.hommes), ['momo']); assert.equal(M.Z.miennes(N), 2, 'momo a gardé une zone');
   assert.equal(N.peines, 1); assert.equal(N.dossier, 0); assert.equal(N.justice, null);
   assert.equal(M.retour(N), 3); assert.equal(N.generation, 1);
 });
@@ -155,7 +184,7 @@ test('marchandise : fournisseur selon le rang, mise en vente là où elle plaît
   const S = riche(0);
   assert.equal(M.effetMarche(S, 'gain'), 1); assert.equal(M.effetMarche(S, 'expo'), 1);
   assert.equal(M.debloquerProduit(S, 'coke'), false, 'rang trop bas'); assert.equal(M.vendre(S, 'cite', 'shit'), false, 'pas de fournisseur');
-  S.rang = 2; assert.ok(M.debloquerProduit(S, 'shit')); M.vendre(S, 'cite', 'shit'); assert.ok(M.debloquerProduit(S, 'coke'));
+  S.rang = 2; M.Z.donner(S, 3); assert.ok(M.debloquerProduit(S, 'shit')); M.vendre(S, 'cite', 'shit'); assert.ok(M.debloquerProduit(S, 'coke'));
   assert.equal(M.vendu(S, 'boites'), 'coke'); assert.equal(M.vendu(S, 'cite'), 'shit');
   assert.equal(M.vendre(S, 'beaux', 'coke'), false, 'quartier fermé');
 });
@@ -194,4 +223,13 @@ test('sauvegarde : aller-retour fidèle, et données abîmées écartées', () =
   const X = M.charger(JSON.stringify({ v: 1, sale: 'x', affaires: { zzz: 3, rue0: 'a', rue1: 2 }, choix: { '9-9': { i: 0 } }, ville: 'atlantide', hommes: { momo: null } }));
   assert.equal(X.sale, 0); assert.deepEqual(X.affaires, { rue1: 2 }); assert.deepEqual(X.choix, {}); assert.equal(X.ville, 'marseille');
   M.tick(X, 1, non);
+});
+
+test('patrons et fournisseurs ont des caractères variés d\'une partie à l\'autre', () => {
+  const types = {}, tempers = {}; let pareils = 0;
+  M.D.VILLES.forEach((v) => { for (let g = 1; g <= 20; g++) { const S = M.nouveau(); S.ville = v.id; S.generation = g;
+    const t = M.D.PRODUITS.map((p) => M.fournisseur(S, p.id).type.id); t.forEach((x) => { types[x] = (types[x] || 0) + 1; }); if (new Set(t).size === 1) pareils++;
+    M.FACADES.forEach((f) => { const x = M.patron(S, f.id).temper.id; tempers[x] = (tempers[x] || 0) + 1; }); } });
+  assert.equal(Object.keys(types).length, 3); assert.ok(Math.min(...Object.values(types)) > 120, JSON.stringify(types)); assert.ok(pareils < 10);
+  assert.equal(Object.keys(tempers).length, 5); assert.ok(Math.min(...Object.values(tempers)) > 100, JSON.stringify(tempers));
 });

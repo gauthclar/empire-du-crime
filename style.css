@@ -50,7 +50,7 @@ button { cursor: pointer; }
 
 /* Le panneau */
 #panneau { display: flex; flex-direction: column; min-width: 0; min-height: 0; }
-#onglets { display: flex; gap: .25rem; padding: .9rem 1.5rem 0; overflow-x: auto; border-bottom: 2px solid var(--carte); }
+#onglets { display: flex; flex-wrap: wrap; gap: 0 .1rem; padding: .9rem 1.5rem 0; overflow-x: auto; border-bottom: 2px solid var(--carte); }
 .quartier { padding: .9rem 0; border-top: 1px solid var(--carte); }
 .quartier h3 { font-size: 1rem; font-weight: 650; }
 .quartier p { font-size: .925rem; }
@@ -116,6 +116,34 @@ textarea { width: 100%; max-width: 46rem; height: 5rem; padding: .6rem; backgrou
 .historique td { padding: .7rem .9rem .7rem 0; vertical-align: top; border-top: 1px solid var(--carte); }
 .historique td:first-child { white-space: nowrap; }
 
+.nego { padding: 1rem 0; border-top: 1px solid var(--carte); }
+.nego h3 { font-size: 1rem; font-weight: 650; }
+.nego p { font-size: .925rem; }
+.nego .barre { max-width: 26rem; margin: .5rem 0 .8rem; }
+.nego .actions { justify-content: start; }
+
+/* La carte */
+.plan { max-width: 46rem; }
+.plan svg { display: block; width: 100%; height: auto; }
+.zone { cursor: pointer; outline: none; }
+.zone polygon { stroke: var(--fond); stroke-width: 4; stroke-linejoin: round; }
+.zone text { text-anchor: middle; font-size: 15px; font-weight: 650; fill: #fff; pointer-events: none; }
+.zone .force { font-size: 13px; font-weight: 450; }
+.zone.vue polygon, .zone:focus-visible polygon { stroke: var(--encre); stroke-width: 5; }
+.zone.vue { paint-order: stroke; }
+.moi polygon { fill: var(--accent); } .zone.moi text { fill: var(--sur-accent); } i.moi { background: var(--accent); }
+.casta polygon { fill: #8a5238; } i.casta { background: #8a5238; }
+.anciens polygon { fill: #6f5bab; } i.anciens { background: #6f5bab; }
+.dockers polygon { fill: #3a6ea8; } i.dockers { background: #3a6ea8; }
+.libre polygon { fill: color-mix(in srgb, var(--doux) 35%, var(--carte)); } .zone.libre text { fill: var(--encre); } i.libre { background: color-mix(in srgb, var(--doux) 35%, var(--carte)); }
+.assiegee polygon { animation: siege .7s ease-in-out infinite alternate; }
+@keyframes siege { to { fill: #e0452c; } }
+.legende { display: flex; flex-wrap: wrap; gap: .3rem 1.1rem; margin: .6rem 0 1.3rem; padding: 0; list-style: none; font-size: .925rem; }
+.legende i, .pastille { display: inline-block; width: .85rem; height: .85rem; margin-right: .45rem; border-radius: 3px; vertical-align: -1px; }
+.fiche { max-width: 46rem; padding: 1rem 1.1rem; background: var(--carte); border-radius: 12px; }
+.fiche .actions, .gauche { justify-content: start; margin-top: .8rem; }
+.alerte { max-width: 46rem; margin-bottom: 1rem; padding: .7rem .9rem; border-left: 5px solid #e0452c; background: var(--carte); }
+
 #bulle { position: fixed; z-index: 10; left: 0; top: 0; width: max-content; max-width: min(21rem, calc(100vw - 16px)); padding: .6rem .8rem; border-radius: 8px; background: var(--ombre); color: var(--titre); font-size: .925rem; line-height: 1.4; white-space: pre-line; pointer-events: none; box-shadow: 0 6px 22px rgb(0 0 0 / .4); border: 1px solid color-mix(in srgb, var(--titre) 25%, transparent); }
 #bulle[hidden] { display: none; }
 #affiche p[data-bulle] { width: fit-content; pointer-events: auto; }
@@ -138,7 +166,7 @@ button { -webkit-touch-callout: none; user-select: none; -webkit-user-select: no
   #scene { height: 27rem; }
   #affiche { padding: 1rem 1.1rem; } #sale { margin-top: .6rem; }
   #pied { padding: .75rem 1.1rem 1rem; }
-  #onglets { position: sticky; top: 0; z-index: 2; background: var(--fond); padding: .4rem .6rem 0; }
+  #onglets { flex-wrap: nowrap; position: sticky; top: 0; z-index: 2; background: var(--fond); padding: .4rem .6rem 0; }
   #nouvelle { padding: .5rem 1.1rem; white-space: normal; }
   #contenu { padding: .25rem 1.1rem 4rem; overflow: visible; }
   #appel { position: fixed; z-index: 3; inset: auto .6rem .6rem; margin: 0; }
@@ -148,9 +176,10 @@ button { -webkit-touch-callout: none; user-select: none; -webkit-user-select: no
   .ligne.sans .actions { grid-column: 1; }
   .promo { grid-template-columns: 1fr; }
   /* Sur téléphone, chaque ligne du tableau devient une fiche, avec le nom de la colonne devant */
+  .zone text { font-size: 17.5px; } .zone .force { font-size: 15.5px; }
   .historique thead { display: none; }
   .historique tr { display: block; padding: .7rem 0; border-top: 1px solid var(--carte); }
   .historique td, .historique td:first-child { display: grid; grid-template-columns: 7rem 1fr; gap: .75rem; padding: .2rem 0; border: 0; white-space: normal; }
   .historique td::before { content: attr(data-col); color: var(--doux); }
 }
-@media (prefers-reduced-motion: reduce) { .vise { animation: none; } #flottants span { animation-duration: .01s; } .jauge u { transition: none; } }
+@media (prefers-reduced-motion: reduce) { .vise, .assiegee polygon { animation: none; } .assiegee polygon { fill: #e0452c; } #flottants span { animation-duration: .01s; } .jauge u { transition: none; } }
