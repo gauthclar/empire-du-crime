@@ -4,16 +4,10 @@
   'use strict';
   const M = racine.Moteur, I = racine.Images, B = M.police, L = M.chantiers, J = M.temps, D = M.D, R = M.B.REGLES, JOUR = M.ECO.JOUR, rng = Math.random;
 
-  function creer({ etat, el, lier, mettre, pouvoir, arg, duree, fini, manque, agir, bouton, ligne, illustrer, visage, face, segment, compter, decrire, annoncer, nouvelle, journal, sauver }) {
+  function creer({ etat, el, lier, mettre, pouvoir, arg, duree, fini, manque, agir, bouton, ligne, illustrer, visage, face, segment, compter, vivant, decrire, annoncer, nouvelle, journal, sauver }) {
     const dec = (x, n) => x.toLocaleString('fr-FR', { maximumFractionDigits: n }), signe = (x) => (x > 0 ? '+' : '−') + Math.max(1, Math.abs(Math.round(x))), plus = (x) => signe((x - 1) * 100) + ' %';
     const jours = (n) => { const k = Math.max(1, Math.round(n)); return `${k.toLocaleString('fr-FR')} jour${k > 1 ? 's' : ''}`; };
     const bas = (t) => t[0].toLowerCase() + t.slice(1), haut = (t) => t[0].toUpperCase() + t.slice(1), milieu = (m) => bas(M.M[m].nom);
-    // Une phrase suivie d'effets [texte, bon pour toi], refaite seulement quand elle change.
-    function vivant(tag, props) {
-      const e = el(tag, props); let vu;
-      return { e, maj(tete, effets = [], fin = '') { const cle = tete + effets.join('|') + fin; if (cle === vu) return; vu = cle;
-        e.replaceChildren(lier(tete), ...effets.flatMap(([t, bon], i) => [i ? ', ' : '', el('em', { className: bon ? 'bon' : 'mauvais' }, tete || i ? t : haut(t))]), lier(fin)); } };
-    }
 
     // ---- Aujourd'hui -------------------------------------------------------
     function effetsAir(a) {
@@ -101,15 +95,15 @@
     const cleDescente = () => { const S = etat(), d = S.descente; return d && !S.justice ? ['descente', d.m, d.fin, !!S.contacts.commissaire].join() : ''; };
     function descente() {
       const { m, fin, agressif } = etat().descente, duree0 = Math.max(1, fin - etat().t), reste = el('span', { 'aria-live': 'off' }), barre = el('i'), tout = vivant('p', { className: 'tout', 'aria-live': 'off' }), majs = [];
-      const boutons = B.parades(etat()).map(({ id, nom, ko }) => {
-        const ok = vivant('span'), motif = el('span', { className: 'motif' }), rate = ko ? el('span', {}, 'Si ça rate, ', el('em', { className: 'mauvais' }, 'ils trouvent tout')) : null;
-        const b = el('button', { type: 'button', clic: agir(() => { const r = B.parer(etat(), id, rng); if (r) { annoncer(r); sauver(); } }) }, el('b', {}, nom), ok.e, rate, motif);
+      const boutons = B.parades(etat()).map(({ id, nom, ko, attendu }) => {
+        const ok = vivant('span'), use = attendu ? el('span', {}, el('em', { className: 'mauvais' }, attendu)) : null, motif = el('span', { className: 'motif' }), rate = ko ? el('span', {}, 'Si ça rate, ', el('em', { className: 'mauvais' }, 'ils trouvent tout')) : null;
+        const b = el('button', { type: 'button', clic: agir(() => { const r = B.parer(etat(), id, rng); if (r) { annoncer(r); sauver(); } }) }, el('b', {}, nom), ok.e, rate, use, motif);
         majs.push(() => { const S = etat(), c = B.parades(S).find((x) => x.id === id); if (!c) return; const refus = c.refus || (c.cout ? manque(c.cout, 'propre') : '');
           ok.maj((c.cout ? `${arg(c.cout)} propres. ` : '') + (c.p ? `${Math.round(c.p * 100)} % de chances : ` : ''), effetsRafle(c.ok, m)); pouvoir(b, !refus); motif.hidden = !refus; mettre(motif, refus && haut(refus) + '.'); });
         return b;
       });
       majs.push(() => { const S = etat(), r = Math.max(0, fin - S.t); mettre(reste, duree(r)); barre.style.width = 100 * r / duree0 + '%'; tout.maj('Sans réponse, ils trouvent tout : ', effetsRafle(B.pleine(S, m), m), '.'); });
-      return { e: el('div', { className: 'appel descente' }, face(visage('agent', 48), el('h2', {}, 'Descente dans ', reste), el('p', {}, `Trois camionnettes visent ${milieu(m)}. ${agressif ? 'Le style agressif a laissé des traces : le dossier va grossir davantage. ' : ''}Choisis ce que tu perds.`)),
+      return { e: el('div', { className: 'appel descente' }, face(visage('flic', 48), el('h2', {}, 'Descente dans ', reste), el('p', {}, `${haut(F.le(etat()))} vise ${milieu(m)}. ${agressif ? 'Le style agressif a laissé des traces : le dossier va grossir davantage. ' : ''}Choisis ce que tu perds.`)),
         el('div', { className: 'barre' }, barre), el('div', { className: 'choix', 'aria-live': 'off' }, ...boutons), tout.e), maj: () => majs.forEach((f) => f()) };
     }
 
@@ -138,6 +132,28 @@
     }
 
     // ---- L'onglet Police ---------------------------------------------------
+    // Celui ou celle qui te court après : ce qu'on en sait, et ce qu'on lit dans son carnet.
+    const F = B.flic, Lui = () => (F.elle(etat()) ? 'Elle' : 'Il'), ENCORE = { vider: 'que tu déménages encore', nier: 'que tu fasses encore comme si de rien n\'était', tomber: 'que tu laisses encore des hommes tomber', commissaire: 'que tu appelles encore son adjoint' };
+    const surveillance = (m) => `${haut(F.le(etat()))} surveille ce milieu : c'est ici que tomberait la prochaine descente.${etat().modes[m] === 2 ? ' Ton style agressif y laisserait des traces.' : ''}`;
+    function leFlic(majs) {
+      const mot = el('p', { className: 'mot-flic' }), oeil = el('p'), ruse = el('p');
+      majs.push(() => { const S = etat(), m = B.surveille(S), su = S.flic.su - S.t; mettre(mot, `« ${F.parole(S)} »`);
+        mettre(oeil, m ? `${Lui()} surveille ${milieu(m)} : c'est là que tomberait la prochaine descente.${S.modes[m] === 2 ? ' Ton style agressif y laisserait des traces.' : ''}` : S.flic.vise ? `${Lui()} surveille un de tes milieux. Un agent de quartier te dirait lequel.` : 'Rien de ce que tu fais ne se voit assez pour l\'intéresser.');
+        ruse.hidden = !S.flic.ruse; if (S.flic.ruse) mettre(ruse, `${Lui()} s'attend à ce ${ENCORE[S.flic.ruse]}. Fais autre chose à la prochaine descente : la même réponse, deux fois de suite, marche moins bien.`); });
+      return el('section', { className: 'bloc flic', 'data-aide': 'flic' }, face(visage('flic', 84), el('h2', { className: 'titre' }, haut(F.le(etat()))), mot, oeil, ruse));
+    }
+    let relire = false; // le carnet ouvert depuis la première page
+    const COURT = 4, DATE = new Intl.DateTimeFormat('fr-FR', { day: 'numeric', month: 'short', year: '2-digit', timeZone: 'UTC' });
+    function sonCarnet(majs) {
+      const l = el('ol', { className: 'lignes' }), tout = bouton('', agir(() => { relire = !relire; vu = ''; }), true); let vu = '';
+      majs.push(() => { const S = etat(), n = F.carnet(S), cle = [n.length, relire].join(); if (cle === vu) return; vu = cle;
+        l.replaceChildren(...(relire ? n : n.slice(-COURT)).map((x) => el('li', {}, el('small', {}, DATE.format(J.date({ ville: S.ville, jours: x.j })).replace(/^1 /, '1er ')), el('span', {}, lier(x.texte)))));
+        tout.b.hidden = n.length <= COURT; tout.maj(relire ? '' : `${n.length} lignes`, true, relire ? 'Ne garder que les dernières' : 'Relire depuis le début'); });
+      const s = el('section', { className: 'bloc', 'data-aide': 'carnet-flic' }, el('h2', { className: 'titre' }, 'Son carnet'), el('p', { className: 'intro doux' }, `${Lui()} l'oublie au café tous les soirs. Tout le quartier l'a lu.`), el('div', { className: 'carnet-flic' }, l), el('div', { className: 'actions gauche' }, tout.b));
+      majs.push(() => { s.hidden = !etat().flic.notes.length; }); return s;
+    }
+    // Au procès, la ligne la plus récente est lue à voix haute.
+    function temoin() { const S = etat(), n = F.carnet(S).pop(); return n ? el('div', { className: 'temoin' }, face(visage('flic', 56), el('p', {}, lier(`${haut(F.le(S))} lit son carnet à la cour : « ${n.texte} » Quelqu'un rit, au fond.`)))) : null; }
     const styles = () => M.MODES.filter((x) => x.rev !== 1).map((x) => `${x.nom} : revenus ×${dec(x.rev, 2)}, chaleur ×${dec(x.expo, 2)}${x.rev > 1 ? `, et ${R.traces} points de dossier en plus à chaque descente` : ''}.`).join(' ');
     const actifs = (S) => D.MILIEUX.filter((m) => M.niveauMilieu(S, m.id) > 0);
     function laChaleur(majs) {
@@ -152,7 +168,7 @@
         mettre(ou, `${Math.round(S.chaleur)} sur 100, et elle ${Math.abs(c - S.chaleur) < 1 ? 'n\'en bouge plus' : (c > S.chaleur ? 'monte vers ' : 'redescend vers ') + Math.round(c)}.`);
         mettre(risque, S.descente ? 'Une descente se prépare. Réponds avant la fin du compte à rebours.' : !r ? `Sous ${R.seuil}, personne ne débarque. Tu es tranquille.` : (r < 1 / 365 ? 'À ce niveau, compte moins d\'une descente par an.' : r >= 1 ? 'À 100, ils arrivent tout de suite.' : `À ce niveau, compte une descente tous les ${jours(1 / r)} environ.`) + (souffle > 0 && r < 1 ? ` On te laisse souffler encore ${duree(souffle)}.` : ` Sous ${R.seuil}, aucune.`));
         risque.className = r > 0.05 ? 'mauvais' : '';
-        const l = actifs(S).map((m) => m.id).sort((x, y) => B.exposition(S, y) - B.exposition(S, x)); if (l.length) prise.maj('Aujourd\'hui, elle te coûterait : ', effetsRafle(B.pleine(S, l[0]), l[0]).filter(([t]) => !t.startsWith('chaleur')), '. L\'argent déjà dépensé ne se saisit pas.');
+        const la = B.surveille(S) || actifs(S).map((m) => m.id).sort((x, y) => B.exposition(S, y) - B.exposition(S, x))[0]; if (la) prise.maj('Aujourd\'hui, elle te coûterait : ', effetsRafle(B.pleine(S, la), la).filter(([t]) => !t.startsWith('chaleur')), '. L\'argent déjà dépensé ne se saisit pas.');
         mettre(cache, vu > 0.005 ? `Tes contacts, tes planques et tes choix cachent ${Math.round(vu * 100)} % de ce qui se voit. On ne peut pas en cacher plus des deux tiers.` : vu < -0.005 ? `Tes choix te rendent ${Math.round(-vu * 100)} % plus voyant. Des contacts et des planques aideraient.` : 'Rien ne te cache encore. Des contacts et des planques aideraient.');
         const w = B.attenteEtouffer(S), k = B.coutEtouffer(S); et.maj(w ? `à nouveau dans ${duree(w)}` : `chaleur −${R.etouffe}, ${arg(k)} propres`, !w && S.chaleur >= 1 && S.propre >= k); });
       return el('section', { className: 'bloc', 'data-aide': 'chaleur' }, el('h2', { className: 'titre' }, 'La chaleur'), ou, risque, prise.e, el('h3', { className: 'sous' }, 'D\'où elle vient'), etat().rang || etat().peines ? el('p', { className: 'doux' }, styles()) : null, parts, cache, el('div', { className: 'actions gauche' }, et.b));
@@ -169,7 +185,7 @@
     function lesContacts(majs) {
       const s = el('section', { className: 'bloc', 'data-aide': 'contacts' }, el('h2', { className: 'titre' }, 'Les contacts'), el('p', { className: 'intro doux' }, `Chaque niveau cache ${dec(R.parContact * 100, 1)} % de ce qui se voit, jusqu'à ${Math.round(R.maxContacts * 100)} %. En prison, tu en gardes au moins la moitié.`)), l = M.CONTACTS.filter((c) => c.rang <= etat().rang + 1);
       l.forEach((c) => {
-        const k = bouton('Corrompre', agir(() => { if (M.corrompre(etat(), c.id)) sauver(); })), x = illustrer(ligne('0', c.nom, k.b), visage(c.id)), plein = () => (etat().contacts[c.id] || 0) >= M.plafondContact(etat(), c.id);
+        const k = bouton('Corrompre', agir(() => { if (M.corrompre(etat(), c.id)) sauver(); })), x = illustrer(ligne('0', M.deVille(etat(), c.nom), k.b), visage(c.id)), plein = () => (etat().contacts[c.id] || 0) >= M.plafondContact(etat(), c.id);
         k.motif = () => c.rang > etat().rang || (etat().contacts[c.id] || 0) >= M.CONTACT_MAX ? '' : plein() ? 'il ne veut pas aller plus vite' : manque(M.coutContact(etat(), c.id), 'propre'); mettre(x.p, `${c.texte} ${M.B.ROLES[c.id]}`);
         majs.push(() => { const S = etat(), n = S.contacts[c.id] || 0, p = M.coutContact(S, c.id); compter(x.num, n); x.e.classList.toggle('zero', !n);
           k.maj(c.rang > S.rang ? M.auGrade(c.rang) : n >= M.CONTACT_MAX ? 'au maximum' : plein() ? 'la suite au prochain grade' : `niveau ${n + 1}, ${arg(p)} propres`, c.rang <= S.rang && !plein() && S.propre >= p); });
@@ -178,9 +194,9 @@
       if (!l.length) s.append(el('p', {}, 'Personne ne te connaît encore. Monte en grade.'));
       return s;
     }
-    const police = { nom: 'Police', badge: () => etat().descente ? 1 : 0, cle: () => [etat().rang, actifs(etat()).length].join(), faire() { const majs = []; return { e: el('div', {}, laChaleur(majs), leDossier(majs), lesContacts(majs)), maj: () => majs.forEach((f) => f()) }; } };
+    const police = { nom: 'Police', badge: () => etat().descente ? 1 : 0, cle: () => [etat().rang, actifs(etat()).length].join(), faire() { const majs = []; return { e: el('div', {}, leFlic(majs), laChaleur(majs), leDossier(majs), sonCarnet(majs), lesContacts(majs)), maj: () => majs.forEach((f) => f()) }; } };
 
-    return { jour, retour, travaux, styles, ameliorer, projets, cleDescente, descente, cleAttaque, attaque, police, effetsAir };
+    return { surveillance, temoin, jour, retour, travaux, styles, ameliorer, projets, cleDescente, descente, cleAttaque, attaque, police, effetsAir };
   }
   racine.Bureau = { creer };
 })(window);

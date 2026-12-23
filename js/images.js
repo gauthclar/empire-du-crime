@@ -97,7 +97,7 @@
   function lumiere(ville, n = 0) {
     const cle = ville + n; if (memo[cle]) return memo[cle];
     const e = document.createElement('i'); e.dataset.ville = ville; document.body.append(e); const s = getComputedStyle(e), pal = {};
-    ['ciel', 'horizon', 'soleil', 'ombre', 'titre', 'accent'].forEach((k) => { pal[k] = s.getPropertyValue('--' + k).trim(); }); e.remove();
+    ['ciel', 'horizon', 'soleil', 'ombre', 'titre', 'accent', 'fond', 'carte', 'doux', 'casta', 'anciens', 'dockers'].forEach((k) => { pal[k] = s.getPropertyValue('--' + k).trim(); }); e.remove();
     return (memo[cle] = D.lumiere(pal, n));
   }
   const boutique = (ville, id, etat, nom, paliers, l = 76) => toile(l, l * 0.93, (c) => { const e = l / 57; c.scale(e, e); c.translate(1.5, 52); D.boutique(c, id, etat, nom, lumiere(ville), paliers); }, 'vignette boutique');

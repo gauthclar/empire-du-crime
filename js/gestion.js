@@ -17,9 +17,11 @@
     const a = (id) => AMENAGEMENTS.find((x) => x.id === id), tenue = (S, i) => !!S.zones[i] && S.zones[i].o === 'moi';
     const type = (i) => G.DEPART[i][0], nomZone = (S, i) => G.carte(S.ville)[i].nom;
     const poste = (S, h) => S.hommes[h] && tenue(S, S.chefs[h]) ? S.chefs[h] : -1;
-    const chef = (S, i) => Object.keys(S.chefs).find((h) => poste(S, h) === i) || null;
-    const libres = (S) => Object.keys(S.hommes).filter((h) => poste(S, h) < 0);
-    function nommer(S, h, i) { if (S.justice || !S.hommes[h] || !tenue(S, i)) return false; const avant = chef(S, i); if (avant) delete S.chefs[avant]; S.chefs[h] = i; return true; }
+    const titulaire = (S, i) => Object.keys(S.chefs).find((h) => poste(S, h) === i) || null;
+    // Parti sur un coup, un lieutenant ne tient plus sa zone et n'aide plus aux attaques. Il retrouve sa place en rentrant.
+    const absent = (S, h) => S.coups.some((c) => c.qui === h), chef = (S, i) => { const h = titulaire(S, i); return h && !absent(S, h) ? h : null; };
+    const libres = (S) => Object.keys(S.hommes).filter((h) => poste(S, h) < 0 && !absent(S, h));
+    function nommer(S, h, i) { if (S.justice || !S.hommes[h] || !tenue(S, i)) return false; const avant = titulaire(S, i); if (avant) delete S.chefs[avant]; S.chefs[h] = i; return true; }
     function rappeler(S, h) { if (S.justice || S.chefs[h] === undefined) return false; delete S.chefs[h]; return true; }
 
     const bonusLieu = (i, id) => a(id).aime.includes(type(i)) ? 1.5 : 1;
@@ -91,7 +93,7 @@
         if (d.tenir ? d.casse(S, c) : d.fait(S, c)) finir(S, !d.tenir); else if (S.t >= c.fin) finir(S, !!d.tenir); }
       if (ouvert(S, 'contrats') && S.t >= S.prochainesOffres) offrir(S, rng);
     }
-    return { a, poste, chef, libres, nommer, rappeler, effetZone, bonusLieu, total, coutAmenager, niveau, amenager, livrer, defense, lieu, auLieu, commerces, chute, CONTRATS, offrir, accepter, valider, passer, recrueMax, nomZone, type };
+    return { a, poste, titulaire, absent, chef, libres, nommer, rappeler, effetZone, bonusLieu, total, coutAmenager, niveau, amenager, livrer, defense, lieu, auLieu, commerces, chute, CONTRATS, offrir, accepter, valider, passer, recrueMax, nomZone, type };
   }
   const X = { AMENAGEMENTS, NIVEAU_MAX, MINUTES, LIEUX, creer };
   if (typeof module !== 'undefined' && module.exports) module.exports = X;

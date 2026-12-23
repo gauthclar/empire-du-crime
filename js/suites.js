@@ -105,7 +105,7 @@
     // --- Baron
     expert: ['Le musée veut nettoyer ta toile. Madame Encre fait dire que la peinture n\'est pas tout à fait sèche.',
       ['Il a découvert un repentir du maître. C\'était une miette.'], ['L\'assurance a payé. On fait encore la queue pour voir le clou.', 'C\'était le premier jour du nouveau gardien. Il ne savait pas qu\'on dormait.']],
-    taupe: ['Il y a une deuxième taupe. Le commissaire te fait un prix : il dit que tu es un bon client.',
+    taupe: ['Il y a une deuxième taupe. L\'adjoint te fait un prix : il dit que tu es un bon client.',
       ['Elle a été promue. Chez toi. Depuis, elle hésite.'], ['On a tout déménagé. On a même retrouvé un canapé que personne n\'avait acheté.']],
     memoires: ['Le tome un s\'est bien vendu. Il attaque le tome deux, et il a des questions sur la cave.',
       ['Tu as remplacé « la cave » par « la bibliothèque ». Le style y gagne.', 'L\'édition de poche a gardé tes ratures.'], ['Le tome deux ne paraîtra pas. Tu savais déjà comment il finissait.']],

@@ -1,11 +1,11 @@
 /* Un joueur automatique qui joue par séances, comme quelqu'un de normal : sert à régler le rythme et la police.
    Usage : node outils/simulation.js [profil] [villes] [vrais jours au plus par ville]
    Profils : regulier (2 fois 30 min par jour), occasionnel (1 fois 30), acharne (3 fois 60), continu.
-   Variables : GRAINE=7 (tirage), IMPRUDENT=1 (ne regarde jamais la police), LENT=36 (secondes entre deux décisions), DETAIL=1 (une ligne par séance). */
+   Variables : GRAINE=7 (tirage), IMPRUDENT=1 (ne regarde jamais la police, répète la même réponse, lance tout en force), DISTRAIT=1 (ne regarde pas la police non plus, mais lit les fiches qui s'ouvrent), LENT=36 (secondes entre deux décisions), DETAIL=1 (une ligne par séance), SANSPLAN=1 (lance chaque coup comme prévu, seul). */
 const M = require('../js/moteur.js'), { police: B, chantiers: L, temps: J, gestion: E, Z } = M;
 const PROFILS = { regulier: [2, 30], occasionnel: [1, 30], acharne: [3, 60], continu: [24, 60] };
 const profil = process.argv[2] || 'regulier', VILLES = Number(process.argv[3] || 1), JMAX = Number(process.argv[4] || 90);
-const [FOIS, MINUTES] = PROFILS[profil], IMPRUDENT = !!process.env.IMPRUDENT, PAS = Number(process.env.LENT || 12); // il agit toutes les douze secondes
+const [FOIS, MINUTES] = PROFILS[profil], DISTRAIT = !!process.env.DISTRAIT, IMPRUDENT = DISTRAIT || !!process.env.IMPRUDENT, PAS = Number(process.env.LENT || 12); // il agit toutes les douze secondes
 let graine = Number(process.env.GRAINE || 7); const rng = () => (graine = (graine * 16807) % 2147483647) / 2147483647;
 for (let i = 0; i < 5; i++) rng();
 const ORDRE = ['marseille', 'chicago', 'miami', 'tokyo', 'neoparis'], fr = (x) => Math.round(x).toLocaleString('fr-FR').replace(/\s/g, ' ');
@@ -17,7 +17,9 @@ const choix = (S, l) => { const surs = l.map((c, i) => i).filter((i) => !l[i].p)
 function surveiller(S) {
   if (S.descente) {
     // Dossier déjà lourd : il ne joue plus. Sinon il tente sa chance de temps en temps.
-    const l = B.parades(S).filter((x) => !x.refus && (!x.cout || x.cout <= S.propre)), c = l.find((x) => x.id === 'commissaire'), id = IMPRUDENT ? 'nier' : S.dossier > 60 || rng() < 0.4 ? 'vider' : c ? 'commissaire' : rng() < 0.5 ? 'vider' : 'nier';
+    const l = B.parades(S).filter((x) => !x.refus && (!x.cout || x.cout <= S.propre)), c = l.find((x) => x.id === 'commissaire'), envie = IMPRUDENT ? 'nier' : S.dossier > 60 || rng() < 0.4 ? 'vider' : c ? 'commissaire' : rng() < 0.5 ? 'vider' : 'nier';
+    // Il lit la carte : si la police s'y attend, il fait autre chose. L'imprudent, lui, répète toujours la même réponse.
+    const neuves = l.filter((x) => !x.attendu), hasard = neuves.length ? neuves : l, id = DISTRAIT ? hasard[Math.floor(rng() * hasard.length)].id : IMPRUDENT || !neuves.length || neuves.some((x) => x.id === envie) ? envie : (neuves.find((x) => !x.p) || neuves[0]).id;
     const r = B.parer(S, id, rng); if (r) bilan[r.reussi ? 'parees' : 'subies']++;
   }
   if (IMPRUDENT) return;
@@ -110,7 +112,12 @@ function agir(S) {
   S.part = S.rang >= 1 ? 0.6 : 0.4;
   M.monter(S); investir(S); conquerir(S);
   if (!S.contrat && S.offres.length) E.accepter(S, 0);
-  if (S.rang >= 2) for (const c of [...M.D.COUPS].reverse()) if (M.rangCoup(c.id) <= S.rang && (S.dossier < 60 || IMPRUDENT) && (c.duree <= 600 || bientot)) M.lancerCoup(S, c.id);
+  S.coups.filter(M.coups.attend).forEach((c) => M.coups.repondre(S, c.id, Math.floor(rng() * 2)));
+  if (S.rang >= 2) for (const c of [...M.D.COUPS].reverse()) if (M.rangCoup(c.id) <= S.rang && (S.dossier < 60 || IMPRUDENT) && (c.duree <= 600 || bientot)) {
+    // En force quand la police regarde ailleurs, en douceur quand elle approche ; et le complice qui rapporte le plus.
+    if (!process.env.SANSPLAN) { const qui = ['croupier', 'vera', 'notaire', 'zero', 'lola', 'capitaine', 'momo', 'encre'].find((h) => !M.coups.refusComplice(S, h)); M.coups.preparer(S, c.id, { m: DISTRAIT ? 'prevu' : IMPRUDENT || S.chaleur < 35 && S.dossier < 25 && S.troupes >= 2 ? 'force' : S.chaleur > 55 || S.dossier > 40 ? 'douceur' : 'prevu' }); if (qui) M.coups.preparer(S, c.id, { qui }); }
+    M.lancerCoup(S, c.id);
+  }
   if (S.rang >= 2 && bientot && !peur(S)) for (const p of M.D.PLACEMENTS) if (p.duree > 3600) M.placer(S, p.id, 0.2);
   acheter(S);
 }
@@ -119,7 +126,7 @@ const bilan = { parees: 0, subies: 0, nettoyages: 0, etouffes: 0, taches: 0, pro
 let S = M.nouveau(), bientot = false, reel = 0; // reel : en secondes, depuis le tout début
 for (let g = 1; g <= VILLES; g++) {
   const debut = reel, jour = () => (reel - debut) / 86400; let r = S.rang, vu = reel, seances = 0;
-  console.log(`\n${S.ville}, ${profil}, graine ${process.env.GRAINE || 7}${IMPRUDENT ? ', imprudent' : ''}`);
+  console.log(`\n${S.ville}, ${profil}, graine ${process.env.GRAINE || 7}${DISTRAIT ? ', distrait' : IMPRUDENT ? ', imprudent' : ''}`);
   while (S.rang < 8 && jour() < JMAX) {
     J.journee(S, 'j' + Math.floor(reel / 86400), rng); seances++;
     for (let s = 0; s < MINUTES * 60 && S.rang < 8; s += PAS) {

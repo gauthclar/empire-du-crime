@@ -3,13 +3,14 @@
 
 /* Une palette par ville : tout le jeu change de lumière avec elle. */
 :root, [data-ville=marseille] { --ciel:#11404f; --horizon:#f0a35b; --soleil:#f7d9a0; --ombre:#0b2530; --titre:#fbeecb;
-  --fond:#12323d; --carte:#1b4350; --encre:#f3e9d2; --doux:#afc6c2; --accent:#f2b84b; --sur-accent:#2a1b05; --bon:#9bd8a3; --mauvais:#ff9a82; }
+  --fond:#12323d; --carte:#1b4350; --encre:#f3e9d2; --doux:#afc6c2; --accent:#f2b84b; --sur-accent:#2a1b05; --bon:#9bd8a3; --mauvais:#ff9a82;
+  --casta:#8a5238; --anciens:#dccbf7; --dockers:#1d66c2; }
 [data-ville=chicago] { --ciel:#43534b; --horizon:#e3d9b0; --soleil:#fbf3d2; --ombre:#25302b; --titre:#fff8df;
-  --fond:#d9ddcb; --carte:#eceee1; --encre:#1f2a26; --doux:#4c5a54; --accent:#7a2e2b; --sur-accent:#fff4e6; --bon:#24603a; --mauvais:#9c2318; }
+  --fond:#d9ddcb; --carte:#eceee1; --encre:#1f2a26; --doux:#4c5a54; --accent:#7a2e2b; --sur-accent:#fff4e6; --bon:#24603a; --mauvais:#9c2318; --casta:#c9962f; }
 [data-ville=miami] { --ciel:#3b2a7a; --horizon:#ff8fa3; --soleil:#ffe08a; --ombre:#241a4d; --titre:#fff0f4;
   --fond:#2d2266; --carte:#3b2f80; --encre:#fff0f4; --doux:#cbc0f1; --accent:#5ce0d2; --sur-accent:#0c2f35; --bon:#9fe8b0; --mauvais:#ffa995; }
 [data-ville=tokyo] { --ciel:#7c1f2e; --horizon:#f4c9bc; --soleil:#fff5ee; --ombre:#3a1220; --titre:#fff1ea;
-  --fond:#f1dbd4; --carte:#fcefea; --encre:#35131d; --doux:#74454f; --accent:#ab1e2d; --sur-accent:#ffffff; --bon:#1f5f3a; --mauvais:#a3271c; }
+  --fond:#f1dbd4; --carte:#fcefea; --encre:#35131d; --doux:#74454f; --accent:#ab1e2d; --sur-accent:#ffffff; --bon:#1f5f3a; --mauvais:#a3271c; --casta:#c9962f; }
 [data-ville=neoparis] { --ciel:#0b2e4f; --horizon:#9be1e8; --soleil:#f2fffc; --ombre:#08203a; --titre:#eafbff;
   --fond:#0f3557; --carte:#17456e; --encre:#e6f8ff; --doux:#a6cbe0; --accent:#ff8ad1; --sur-accent:#3b0a2b; --bon:#a6ebb8; --mauvais:#ffb0a5; }
 
@@ -79,7 +80,7 @@ button { cursor: pointer; }
 .descente .choix { gap: .35rem; margin: .65rem 0 .6rem; } .descente .choix button { padding: .38rem .7rem .42rem; line-height: 1.32; } .descente .choix button > span { font-size: .875rem; }
 .descente .barre i { background: #e0452c; } .tout { font-size: .875rem; line-height: 1.35; }
 .repondre { display: none; }
-.siege.casta::before { background: #8a5238; } .siege.anciens::before { background: #dccbf7; } .siege.dockers::before { background: #1d66c2; } .siege::before { animation: none !important; }
+.siege.casta::before { background: var(--casta); } .siege.anciens::before { background: var(--anciens); } .siege.dockers::before { background: var(--dockers); } .siege::before { animation: none !important; }
 .descente::before { content: ""; position: absolute; inset: 0 0 auto; height: 8px; background: linear-gradient(90deg, #3f6fe8 50%, #e0452c 0) 0 0 / 200% 100%; border-radius: 4px 18px 0 0; animation: gyro 1.1s steps(1) infinite; }
 @keyframes gyro { 50% { background-position: 100% 0; } }
 :is(.tout, .air, .bloc) em { font-style: normal; font-weight: 600; }
@@ -216,23 +217,29 @@ textarea { width: 100%; max-width: 46rem; height: 5rem; padding: .6rem; backgrou
 .objets .cadre { width: 100%; padding: .3rem; } .objets button[aria-disabled=true] { cursor: default; } .objets button[aria-disabled=true] .cadre { opacity: .6; }
 .retraits { margin: -1rem 0 1.6rem; }
 
-/* La carte */
-.plan { max-width: 46rem; }
-.plan svg { display: block; width: 100%; height: auto; }
-.zone { cursor: pointer; outline: none; }
-.zone polygon { stroke: var(--fond); stroke-width: 4; stroke-linejoin: round; }
-.zone text { text-anchor: middle; font-size: 15px; font-weight: 650; fill: #fff; pointer-events: none; }
-.zone .force { font-size: 13px; font-weight: 450; }
-.zone.vue polygon, .zone:focus-visible polygon { stroke: var(--encre); stroke-width: 5; }
-.zone.vue { paint-order: stroke; }
-.moi polygon { fill: var(--accent); } .zone.moi text { fill: var(--sur-accent); } i.moi { background: var(--accent); }
-.casta polygon { fill: #8a5238; } i.casta { background: #8a5238; }
-.anciens polygon { fill: #dccbf7; } .zone.anciens text { fill: #2a1a45; } i.anciens { background: #dccbf7; }
-.dockers polygon { fill: #1d66c2; } i.dockers { background: #1d66c2; }
-.libre polygon { fill: color-mix(in srgb, var(--doux) 35%, var(--carte)); } .zone.libre text { fill: var(--encre); } i.libre { background: color-mix(in srgb, var(--doux) 35%, var(--carte)); }
-.assiegee polygon { animation: siege .7s ease-in-out infinite alternate; }
-@keyframes siege { to { fill: #e0452c; } }
-.legende { display: flex; flex-wrap: wrap; gap: .3rem 1.1rem; margin: .6rem 0 1.3rem; padding: 0; list-style: none; font-size: .925rem; }
+/* La carte : la ville dessinée au fond, ce qui change et ce qu'on touche par-dessus */
+i.moi { background: var(--accent); } i.casta { background: var(--casta); } i.anciens { background: var(--anciens); } i.dockers { background: var(--dockers); } i.libre { background: color-mix(in srgb, var(--doux) 42%, var(--carte)); }
+.plan { position: relative; max-width: 46rem; overflow: hidden; border-radius: 12px; --mien: color-mix(in srgb, var(--accent) 22%, #fffbe9); }
+.plan > * { display: block; width: 100%; } .plan > canvas { height: auto; } .plan > svg, .tetes { position: absolute; inset: 0; height: 100%; }
+.zone { cursor: pointer; outline: none; -webkit-tap-highlight-color: transparent; }
+.zone polygon { fill: transparent; stroke: none; stroke-linejoin: round; }
+@media (hover: hover) { .zone:hover polygon { fill: rgb(255 255 255 / .13); } }
+.zone.vue polygon, .zone:focus-visible polygon { fill: rgb(255 255 255 / .16); stroke: #fff; stroke-width: 4.5; } .zone:focus-visible polygon { stroke-dasharray: 9 5; }
+.bord { fill: none; stroke-linecap: round; stroke-width: 3; } .bord.dessous { stroke: var(--ombre); stroke-width: 7; opacity: .55; } .bord.mien { stroke: var(--mien); } .bord.ami { stroke: var(--mien); stroke-dasharray: 2 7; }
+.noms, .tetes, .fleche { pointer-events: none; }
+.noms text { text-anchor: middle; font-size: 12.5px; font-weight: 700; fill: #fff; }
+.noms .nom { font-weight: 750; fill: #fffaf0; stroke: var(--ombre); stroke-width: 4.5px; stroke-linejoin: round; paint-order: stroke; }
+.jeton .fond { fill: var(--ombre); opacity: .9; } .jeton .homme { fill: #fffaf0; opacity: .8; } .jeton .bout { fill: #f0b849; } .jeton .bout.bon { fill: #8fdc9b; } .jeton .bout.mauvais { fill: #ff9a82; } .jeton .bout.non { display: none; } .jeton .ch { fill: #1d1712; }
+.signe circle { fill: var(--ombre); opacity: .9; } .signe .icone { color: #fffaf0; --carte: var(--ombre); overflow: visible; } .signe.chantier .icone { opacity: .5; } .signe.chantier circle { stroke: var(--mien); stroke-width: 1.5; stroke-dasharray: 3 3; }
+.minois { --k: var(--accent); --bord: 2px; position: absolute; width: 3.9%; transform: translate(-50%, -50%); border-radius: 50%; background: var(--k); box-shadow: 0 0 0 var(--bord) var(--k), 0 0 0 calc(var(--bord) * 1.75) var(--ombre); } .debout .minois { width: 5.4%; --bord: 1.5px; } .minois .portrait { width: 100% !important; height: auto !important; }
+.minois.casta { --k: var(--casta); } .minois.anciens { --k: var(--anciens); } .minois.dockers { --k: var(--dockers); }
+.assiegee polygon { fill: rgb(224 69 44 / .2); animation: siege .7s ease-in-out infinite alternate; }
+@keyframes siege { to { fill: rgb(224 69 44 / .75); } }
+.fleche path { fill: none; stroke-linecap: round; } .fleche .dessous { stroke: var(--ombre); stroke-width: 11; opacity: .7; } .fleche .trajet { stroke: #fffaf0; stroke-width: 5; stroke-dasharray: 10 9; animation: marche .7s linear infinite; } .fleche .pointe { fill: #fffaf0; stroke: var(--ombre); stroke-width: 4; stroke-linejoin: round; paint-order: stroke; }
+@keyframes marche { to { stroke-dashoffset: -19; } }
+.lieu { border-radius: 8px; } .fiche .duo { padding-right: 1rem; } .fiche .duo .portrait { box-shadow: 0 0 0 3px var(--carte); } .fiche > .face { margin-bottom: .5rem; }
+.dessous-plan { margin: .45rem 0 1.1rem; font-size: .925rem; }
+.legende { display: flex; flex-wrap: wrap; gap: .2rem 1.1rem; margin: 0 0 .6rem; padding: 0; list-style: none; font-size: .925rem; }
 .legende i, .pastille { display: inline-block; width: .85rem; height: .85rem; margin-right: .45rem; border-radius: 3px; vertical-align: -1px; }
 .fiche { max-width: 46rem; padding: 1rem 1.1rem; background: var(--carte); border-radius: 12px; }
 .fiche .actions, .gauche { justify-content: start; margin-top: .8rem; }
@@ -242,6 +249,18 @@ textarea { width: 100%; max-width: 46rem; height: 5rem; padding: .6rem; backgrou
 .epreuves { margin: .4rem 0; padding: 0; list-style: none; font-size: .95rem; }
 .epreuves .fait { color: var(--doux); }
 .sous { margin: 1.1rem 0 .15rem; font-size: 1rem; }
+/* Les coups : où ils en sont, et comment on les prépare */
+.coup { margin-bottom: 1.4rem; } .coup .sceau { background: color-mix(in srgb, var(--accent) 22%, var(--carte)); } .coup p { font-size: .95rem; } .coup .alerte { margin: .7rem 0; padding: .1rem 0 .1rem .8rem; font-size: 1rem; } .coup .tout { margin-top: .6rem; }
+.parcours { position: relative; height: 3rem; margin: .5rem 1.6rem .1rem; }
+.parcours::before, .parcours > i { content: ""; position: absolute; left: 0; top: calc(50% - 2px); height: 4px; border-radius: 2px; } .parcours::before { right: 0; background: color-mix(in srgb, var(--doux) 35%, transparent); } .parcours > i { background: var(--accent); }
+.parcours > b, .parcours > .sceau, .bande { position: absolute; top: 50%; transform: translate(-50%, -50%); } .parcours > b { left: 0; width: .8rem; height: .8rem; border-radius: 50%; background: var(--accent); } .parcours > .sceau ~ b { left: 100%; background: color-mix(in srgb, var(--doux) 60%, var(--carte)); }
+.parcours > .sceau { left: 50%; width: 2.3rem; height: 2.3rem; box-shadow: 0 0 0 4px var(--carte); } .parcours > .sceau .icone { width: 1.25rem; height: 1.25rem; }
+.bande { display: flex; transition: left 1s linear; } .bande .portrait { flex: none; box-shadow: 0 0 0 2.5px var(--carte); } .bande .portrait + .portrait { margin-left: -.85rem; } .bande .portrait:first-child { z-index: 1; }
+.ligne-coup { border-top: 1px solid var(--carte); } .ligne-coup .ligne { border-top: 0; } .dernier { margin: -.6rem 0 1rem; font-size: .95rem; }
+.prepa { max-width: 54rem; margin: .1rem 0 1.1rem; padding: .9rem 1rem 1rem; background: var(--carte); border-radius: 12px; } .prepa h4 { margin-bottom: .45rem; font-size: 1rem; font-weight: 650; } .prepa .choix + h4 { margin-top: 1.1rem; }
+.manieres { grid-template-columns: repeat(auto-fit, minmax(min(100%, 13rem), 1fr)); } .complices { grid-template-columns: repeat(auto-fill, minmax(min(100%, 15rem), 1fr)); } .prepa .choix button { padding: .55rem .75rem; } .prepa .choix button > span { font-size: .9rem; line-height: 1.35; }
+.manieres button { display: grid; align-content: start; } .complices button { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: .2rem .75rem; align-items: center; } .complices button > span:only-child { grid-column: 1 / -1; } .complices span > span { display: block; }
+.prepa button[aria-pressed=true] { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 13%, transparent); }
 /* Les choses du jour : le trait du haut se remplit, puis le bouton paraît */
 .air { max-width: 54rem; margin-bottom: 1.3rem; }
 .taches { display: grid; grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr)); gap: .9rem 1.5rem; max-width: 54rem; margin: .8rem 0 .7rem; padding: 0; list-style: none; }
@@ -254,6 +273,14 @@ textarea { width: 100%; max-width: 46rem; height: 5rem; padding: .6rem; backgrou
 .parts { max-width: 48rem; margin: .5rem 0 .9rem; }
 .parts > div { display: grid; grid-template-columns: minmax(7rem, 11rem) 2.8rem minmax(3rem, 1fr) auto; gap: .35rem .9rem; align-items: center; padding: .45rem 0; border-top: 1px solid var(--carte); }
 .parts b { text-align: right; } .parts i { height: 8px; } .parts u { background: var(--mauvais); }
+/* La personne qui te court après, et son carnet : du papier à réglure, une marge rouge, une reliure en haut. */
+.flic .titre { margin: 0; } .flic > .face { gap: .2rem 1.2rem; max-width: 48rem; }
+.mot-flic { margin: .2rem 0 .7rem; font-size: 1.15rem; font-weight: 600; line-height: 1.35; text-wrap: balance; } .mot-flic ~ p + p { margin-top: .35rem; }
+.sous-oeil { flex: 1 1 20rem; } .tete .oeil { margin-top: .25rem; color: var(--mauvais); }
+.carnet-flic { --pas: 1.7rem; --marge: 6.1rem; position: relative; max-width: 44rem; padding: calc(var(--pas) * 1.5) 1.1rem calc(var(--pas) * .5) .9rem; color: #22283a; border-radius: 4px 4px 9px 9px; box-shadow: 0 6px 18px rgb(0 0 0 / .22);
+  background: radial-gradient(circle at 50% .62rem, #22283a 0 .2rem, #cfcdc2 .22rem .27rem, transparent .29rem) 0 0 / 1.25rem 1.25rem repeat-x, linear-gradient(90deg, transparent calc(var(--marge) + .9rem), #d98a8a 0 calc(var(--marge) + .9rem + 1px), transparent 0), linear-gradient(transparent calc(100% - 1px), #b4c4d8 0) 0 calc(var(--pas) * .5) / 100% var(--pas), #f4f2e9; }
+.lignes { padding: 0; list-style: none; line-height: var(--pas); } .lignes li { display: grid; grid-template-columns: var(--marge) minmax(0, 1fr); gap: 0 .9rem; } .lignes small { font-size: .875rem; color: #545d72; } .lignes span { font-weight: 500; }
+.temoin { margin: 0 0 1.2rem; } .temoin p { margin-top: .3rem; }
 .marches { max-width: 48rem; margin: 0 0 1rem; padding: 0; list-style: none; }
 .marches li { display: grid; grid-template-columns: 2.6rem minmax(0, 1fr); gap: .9rem; align-items: baseline; padding: .5rem 0; border-top: 1px solid var(--carte); color: var(--doux); }
 .marches li > b { font-size: 1.2rem; text-align: right; } .marches .atteint { color: var(--encre); } .marches .atteint > b { color: var(--mauvais); }
@@ -304,7 +331,6 @@ button { -webkit-touch-callout: none; user-select: none; -webkit-user-select: no
   .journal li { grid-template-columns: 5.4rem minmax(0, 1fr); gap: 0 .7rem; }
   .parts > div { grid-template-columns: minmax(0, 1fr) auto; } .parts i, .parts .seg { grid-column: 1 / -1; } .parts .seg { justify-self: start; }
   /* Sur téléphone, chaque ligne du tableau devient une fiche, avec le nom de la colonne devant */
-  .zone text { font-size: 16.5px; } .zone .force { font-size: 15px; }
   .historique thead { display: none; }
   .historique tr { display: block; padding: .7rem 0; border-top: 1px solid var(--carte); }
   .historique td, .historique td:first-child { display: grid; grid-template-columns: 7rem 1fr; gap: .75rem; padding: .2rem 0; border: 0; white-space: normal; }
@@ -318,4 +344,4 @@ button { -webkit-touch-callout: none; user-select: none; -webkit-user-select: no
   @container (min-width: 33rem) { #appel { justify-self: end; width: min(22.5rem, 100% - 13.4rem); margin-inline: 0 1.1rem; } }
 }
 @media (min-width: 861px) and (max-height: 740px) { .appel.descente { padding: 1rem .9rem .7rem; } .siege .face .portrait { display: none; } .descente .choix { gap: .25rem; margin: .5rem 0 .45rem; } .descente .choix button { padding-block: .22rem .28rem; line-height: 1.26; } }
-@media (prefers-reduced-motion: reduce) { .vise, .assiegee polygon, .descente::before { animation: none; } .assiegee polygon { fill: #e0452c; } #flottants span { animation-duration: .01s; } .jauge u { transition: none; } }
+@media (prefers-reduced-motion: reduce) { .vise, .assiegee polygon, .fleche .trajet, .descente::before { animation: none; } .assiegee polygon { fill: rgb(224 69 44 / .55); } #flottants span { animation-duration: .01s; } .jauge u { transition: none; } }

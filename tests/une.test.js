@@ -35,7 +35,7 @@ test('chaque une se tient dans les cinq villes, avec ou sans redacteur en chef',
   }
 });
 test('un titre par matin : jamais le premier jour, une fois par jour, et le plus grave d\'abord', () => {
-  const w = ouvrir().w, S = w.Moteur.charger(lire('grade4')); Object.assign(S, { matin: {}, dossier: 0, chaleur: 0 }); const titre = (cle) => w.Une.manchette(S, cle), T = w.Une.TITRES, dans = (t, k) => T[k].some((x) => new RegExp('^' + x.replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace('\\{zone\\}', '.+') + '$').test(t));
+  const w = ouvrir().w, S = w.Moteur.charger(lire('grade4')); Object.assign(S, { matin: {}, dossier: 0, chaleur: 0 }); const titre = (cle) => w.Une.manchette(S, cle), T = w.Une.TITRES, dans = (t, k) => T[k].some((x) => new RegExp('^' + x.replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace(/\\\{\w+\\\}/, '.+') + '$').test(t));
   assert.equal(titre('2026-12-20'), ''); assert.equal(titre('2026-12-20'), ''); assert.ok(dans(titre('2026-12-21'), 'rien'));
   S.dossier = 80; assert.ok(dans(titre('2026-12-22'), 'dossier')); S.dossier = 0; S.parees++; assert.ok(dans(titre('2026-12-23'), 'paree'));
   const i = S.zones.findIndex((z) => z.o === 'moi'); S.zones[i].o = 'casta'; const perdue = titre('2026-12-24'); assert.ok(dans(perdue, 'perdue'), perdue); assert.ok(perdue.includes(w.Moteur.G.carte('marseille')[i].nom)); S.parees++; S.rafles++; assert.ok(dans(titre('2026-12-25'), 'subie')); assert.equal(titre('2026-12-25'), '');

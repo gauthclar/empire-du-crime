@@ -222,7 +222,7 @@
     return { clan, miennes, allie, controlees, zonesDe, types, aPortee, enTreve, effectif, solde, multiplicateur, coutHommes, engager, renfortAllie, force, chance, risque, empeche, attaquer, deplacer,
       coutZone, racheter, TREVE, coutDiplo, refusDiplo, negocierClan, toucher, ripostes, riposter, caisse, passer, subir, chanceTenir, donner, valider };
   }
-  const X = { CLANS, NOMS, BESOIN, DEPART, carte, zonesDepart, clansDepart, creer };
+  const X = { CLANS, NOMS, BESOIN, DEPART, CONTOURS, carte, zonesDepart, clansDepart, creer };
   if (typeof module !== 'undefined' && module.exports) module.exports = X;
   else racine.Territoire = X;
 })(typeof window !== 'undefined' ? window : globalThis);

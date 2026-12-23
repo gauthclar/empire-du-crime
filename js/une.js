@@ -12,11 +12,11 @@
   // ---- Un titre par vrai jour : ce qui a marqué la veille -------------------
   const TITRES = {
     subie: ['Saisie record : une cave, deux balances, aucun nom', 'La police montre son butin. Il en manque déjà', 'Coup de filet : les poissons restent vagues'],
-    paree: ['Vaste opération de police : un canapé interpellé', 'Descente surprise : la surprise était pour la police', 'Perquisition : on a retrouvé les clés du commissaire'],
+    paree: ['Vaste opération de police : un canapé interpellé', 'Descente surprise : la surprise était pour la police', 'Perquisition : on a retrouvé les clés {duflic}'],
     perdue: ['{zone} : on a changé de guetteurs, pas d\'habitudes', '{zone} : nouveaux voisins, mêmes rideaux tirés'],
     prise: ['{zone} : les habitants découvrent un nouveau calme', '{zone} : on se salue de nouveau, et on se tait mieux'],
     dossier: ['Le juge d\'instruction commande des trombones', 'Palais de justice : un dossier trop lourd pour l\'ascenseur'],
-    chaud: ['Le commissaire se dit confiant. Il a repris du café', 'Police : les congés sont reportés, sans dire pourquoi'],
+    chaud: ['{Flic} garde confiance, et reprend du café', 'Police : les congés sont reportés, sans dire pourquoi'],
     rien: ['Rien à signaler, signale la police', 'Un chat coincé dans un arbre. Il n\'a rien vu non plus', 'Le maire inaugure un banc. Il tient debout', 'Ouverture d\'une laverie. C\'est la quatrième de la rue', 'Météo : grand calme. Trop calme, disent les anciens'],
   };
   // cle : la date du jour. Rend le titre du matin, ou rien si le journal est déjà passé.
@@ -26,14 +26,14 @@
     const change = (de, a) => z.findIndex((x, i) => x === a && hier.z[i] === de), zone = (i) => M.G.carte(S.ville)[i].nom, memeVille = hier.z.length === z.length;
     const perdue = memeVille ? change(1, 0) : -1, prise = memeVille ? change(0, 1) : -1;
     const quoi = S.rafles > hier.r ? 'subie' : perdue >= 0 ? 'perdue' : S.parees > hier.p ? 'paree' : prise >= 0 ? 'prise' : S.dossier > 55 ? 'dossier' : S.chaleur > 55 ? 'chaud' : 'rien', l = TITRES[quoi];
-    return l[S.matin.n % l.length].replace('{zone}', () => zone(quoi === 'perdue' ? perdue : prise));
+    return M.deVille(S, l[S.matin.n % l.length]).replace('{zone}', () => zone(quoi === 'perdue' ? perdue : prise));
   }
 
   // ---- La une ----------------------------------------------------------------
   function sujet(S) {
     const v = S.une === 'main' || S.une === 'evasion' ? S.vies[S.vies.length - 1] : M.vecu(S, ''), ville = M.V[v ? v.ville : S.ville], dame = ville.dame, ans = Math.max(1, v ? v.a - v.de : 1), amis = S.une === 'chute' ? M.restes(S).fideles : [];
     const habit = (rang, justice = null) => A.heros({ ...S, justice, rang, rangMax: Math.max(rang, S.rangMax), look: { ...S.look, tenue: -1, porte: { ...S.look.porte, tenue: undefined } } });
-    const police = !v || !v.descentes ? `Aucune descente en ${annees(ans)}. Le commissaire dit n'avoir rien remarqué.`
+    const police = !v || !v.descentes ? `Aucune descente en ${annees(ans)}. ${M.flic.dire({ ville: ville.id }, '{Flic}')} dit n'avoir rien remarqué.`
       : `${haut(pl(v.descentes, 'descente'))} en ${annees(ans)}. ${v.parees > 1 ? `${v.parees === v.descentes ? 'Toutes' : haut(nombre(v.parees))} n'ont trouvé qu'un canapé, une plante verte et une facture payée.` : 'La police parle d\'une relation suivie.'}`;
     const x = {
       sacre: { titre: '« Je tiens une laverie »', chapo: 'Le nouveau visage de la ville a répondu à nos questions. À une, en fait.', legende: 'Photo prise de loin. De très loin, sur demande.', look: habit(8), humeur: 'fier',

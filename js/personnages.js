@@ -175,6 +175,7 @@
     else if (quoi === 'pied') { c.rotate(rad(-a + 60)); trait(c, '#b0342c', 1.8, -2, 0, 20, 0, 23, -3); }
     else if (quoi === 'carte') { c.rotate(rad(-12)); c.fillStyle = '#f7f3ea'; c.fillRect(-2, -7.4, 6, 8); forme(c, '#17171c', 'M1-6 3-3.6 1.6-3 1.6-1.8.4-1.8.4-3-1-3.6Z'); }
     else if (quoi === 'classeur') { forme(c, '#a8472f', 'M-6-8 6-8 6 7-6 7Z'); forme(c, '#efe8d6', 'M-3.6-5 3.6-5 3.6-1.6-3.6-1.6Z'); }
+    else if (quoi === 'carnet') { c.rotate(rad(-a - 8)); forme(c, '#2c3a55', 'M-4.8-7 4.4-7 4.4 5-4.8 5Z'); forme(c, '#f3e9cf', 'M-4-6 3.6-6 3.6 4.2-4 4.2Z'); [-3.8, -1.6, 0.6].forEach((y) => trait(c, '#8fa0b4', 0.6, -2.8, y, 2.4, y)); trait(c, '#d9a93a', 1.1, 6, -8.6, 2.2, -0.8); }
     else if (quoi === 'micro') { c.rotate(rad(-10)); trait(c, '#33343c', 1.8, 0, 4, 0, -4); rond(c, '#b9bcc2', 0, -5.6, 2.4); }
     else if (quoi === 'marteau') { trait(c, '#7a4b2b', 1.6, 0, 6, 0, -8); forme(c, '#5b3520', 'M-4.6-12 4.6-12 4.6-7.4-4.6-7.4Z'); }
     else if (quoi === 'fiole') { forme(c, '#cfe6e4', 'M-1.2-6 1.2-6 1.2-2.6 4 3-4 3-1.2-2.6Z'); forme(c, '#7fc27a', 'M-2.4 0 2.4 0 4 3-4 3Z'); }

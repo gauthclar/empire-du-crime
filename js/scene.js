@@ -146,7 +146,7 @@
   }
   function laRencontre(c, S, t, dt) {
     const r = S.rencontre, k = cote(), bord = k > 0 ? cam + vue + 24 : cam - 24;
-    if (r && (!renc || renc.cle !== r.cle)) { const d = M.vie.def(r.id), l = d.qui === 'passant' ? A.passant(r.cle, S.ville) : A.qui(d.qui) || {}; renc = { ...perso(l, calme.matches ? H.x + k * 44 : bord), cle: r.cle, id: r.id, objet: d.objet, but: H.x + k * (d.objet ? 34 : 44), t0: t, k }; }
+    if (r && (!renc || renc.cle !== r.cle)) { const d = M.vie.def(r.id), l = d.qui === 'passant' ? A.passant(r.cle, S.ville) : A.qui(d.qui, S.ville) || {}; renc = { ...perso(l, calme.matches ? H.x + k * 44 : bord), cle: r.cle, id: r.id, objet: d.objet, but: H.x + k * (d.objet ? 34 : 44), t0: t, k }; }
     if (!r && renc && !renc.part) { renc.part = 1; renc.pris = renc.pris || 0; }
     if (!renc) return; const n = renc;
     if (n.part && (calme.matches || n.pris || n.x < cam - 30 || n.x > cam + vue + 30)) { renc = null; return; }
@@ -166,7 +166,7 @@
   function lesHommes(c, S, t, dt) {
     const fete = S.une === 'sacre' || S.une === 'cinq';
     M.D.HOMMES.forEach((h, i) => {
-      if (!S.hommes[h.id] || !fete && M.gestion.poste(S, h.id) >= 0) { equipe.delete(h.id); return; }
+      if (!S.hommes[h.id] || !fete && (M.gestion.poste(S, h.id) >= 0 || M.gestion.absent(S, h.id))) { equipe.delete(h.id); return; }
       let n = equipe.get(h.id); if (!n) { n = perso(A.qui(h.id), fete ? H.x + cote() * 210 : POSTES[i], { salut: 0, dernier: 0 }); equipe.set(h.id, n); }
       if (!aller(n, fete ? H.x + cote() * AUTOUR[i] : POSTES[i], 95, dt, MI)) { if (n.x > cam - 25 && n.x < cam + vue + 25) n.pts = montrer(c, n, -6.6, MI, 'repos', t, dt, { humeur: n.look.humeur }); return; }
       if (n.x < cam - 25 || n.x > cam + vue + 25) return;
@@ -187,7 +187,6 @@
   // ---- Au fond : passants, circulation, police ----------------------------
   const foule = [], trafic = []; let prochaineVoiture = 0, prochainPassant = 0, raid = null, guet = false, vol = null, prochainVol = 40000;
   const TEINTES = { marseille: ['#c94f3d', '#e9e2d0', '#3a6ea8', '#7a8a5a', '#4a5560'], chicago: ['#2a2d35', '#5a3626', '#3f5044', '#6a5e48'], miami: ['#ff7f8d', '#5ce0d2', '#f3ead9', '#ffd06b', '#7a6ad0'], tokyo: ['#f1ece0', '#3b3e48', '#9c2334', '#6a7a8c'], neoparis: ['#2b5f9c', '#7a4a90', '#dfe8f4', '#3a4678'] };
-  const CLAN = { casta: '#8a5238', anciens: '#cbb8ea', dockers: '#1d66c2' };
   function lesPassants(c, S, t, dt) {
     const total = Object.values(S.affaires).reduce((s, n) => s + n, 0) + 6 * Object.keys(S.facades).length, voulu = 1 + Math.min(5, Math.floor(Math.sqrt(total) / 3));
     if (foule.length < voulu && t > prochainPassant && !raid && !guet) { const s = un([-1, 1]), n = perso(A.passant(numero++, S.ville), s > 0 ? cam - 15 : cam + vue + 15, { v: alea(9, 17), dir: s, y: alea(-25.6, -23) }); if (!foule.length && !vu.rue) { n.x = cam + alea(0.3, 0.9) * vue; } foule.push(n); prochainPassant = t + alea(700, 3800); }
@@ -199,7 +198,7 @@
   function laCirculation(c, S, t, dt, voie) {
     if (voie === 0 && t > prochaineVoiture && !raid && !guet && !calme.matches) {
       prochaineVoiture = t + (S.chaleur >= 45 ? alea(2600, 6000) : alea(3500, 9000)); const miens = ['scooter', 'berline', 'camion', 'blinde'].filter((id) => S.arsenal[id]);
-      if (S.attaque && Math.random() < 0.6) roule(S, { k: CLAN[S.attaque.de], v: 34, rival: 1 });
+      if (S.attaque && Math.random() < 0.6) roule(S, { k: racine.Images.lumiere(S.ville)[S.attaque.de], v: 34, rival: 1 });
       else if (S.chaleur >= 35 && Math.random() < 0.15 + (S.chaleur - 35) / 90) roule(S, { k: D.POLICE[S.ville], police: 1, droite: true, v: 44 });
       else if (miens.length && Math.random() < 0.3) roule(S, { type: un(miens) }); else if (Math.random() < 0.18) roule(S, { type: 'scooter' }); else roule(S, { taxi: S.ville === 'tokyo' && Math.random() < 0.35 });
     }
@@ -222,11 +221,11 @@
   // La descente : les agents courent, tout le monde s'écarte.
   function laDescente(c, S, t, dt) {
     if (!raid) return; const a = (t - raid.t0) / 1000; if (a > 7) { raid = null; repartir(); return; }
-    if (a > 1.3) raid.agents.forEach((n, i) => { const but = raid.x + 14 + i * 9; aller(n, a > 5.2 ? n.dep : but, 52, dt, LOIN); montrer(c, n, -23.4 + i * 0.4, LOIN * 1.03, 'pointe', t, dt); });
+    if (a > 1.3) raid.agents.forEach((n, i) => { const but = raid.x + 14 + i * 9; aller(n, a > 5.2 ? n.dep : but, 52, dt, LOIN); montrer(c, n, -23.4 + i * 0.4, LOIN * 1.03, i ? 'pointe' : 'recoit', t, dt); });
   }
   function descendre(S) {
     const t = maintenant(), g = GARE(), x = Math.round(borne(0, (H.x + (large ? 60 : -60)) / PAS, 9)) * PAS, la = trafic.filter((n) => n.arret !== undefined), ou = la.length > 1 ? la.map((n) => n.arret) : g.map((d) => H.x + d);
-    raid = { t0: t, x, agents: [0, 1, 2, 3].map((i) => { const d = ou[i < 2 ? 0 : 1] - 4 + (i % 2) * 8; return perso(A.qui('agent'), d, { dep: d }); }) };
+    raid = { t0: t, x, agents: [0, 1, 2, 3].map((i) => { const d = ou[i < 2 ? 0 : 1] - 4 + (i % 2) * 8; return perso(A.qui(i ? 'agent' : 'flic', S.ville), d, { dep: d }); }) };
     if (la.length < 2) { trafic.length = 0; garer(S); } guet = false; geste('enlair', 4200, { humeur: 'surpris' }); H.but = null;
   }
 

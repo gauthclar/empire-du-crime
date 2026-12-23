@@ -5,7 +5,7 @@
   const A = typeof module !== 'undefined' && module.exports ? require('./allures.js') : racine.Allures;
   const DUREE = 18, AMI = 3; // secondes devant toi ; caresses avant que le chien reste
 
-  function creer({ revenuBase, gainDeal, gagner, chauffer, instruire, noter, prix, fidelite, niv, deVille }) {
+  function creer({ revenuBase, gainDeal, gagner, chauffer, instruire, noter, prix, fidelite, niv, deVille, flic, surveille }) {
     const debit = (S) => Math.max(revenuBase(S), 0.7 * prix(S)); // une seconde de recettes : l'étalon des petits montants, même au tout début
     const loin = (S) => Math.max(S.rang, S.rangMax);
 
@@ -28,6 +28,7 @@
       if (e.dossier) instruire(S, e.dossier);
       if (e.clients) S.clients += e.clients;
       if (e.loyaute) Object.keys(S.hommes).forEach((h) => fidelite(S, h, e.loyaute));
+      if (e.vise) flic.apprendre(S); if (e.ruse) flic.retenir(S, '');
     }
     const pioche = (l, rng) => l[Math.min(l.length - 1, Math.floor(rng() * l.length))];
     function faire(S, id, rng) {
@@ -60,6 +61,11 @@
         { nom: 'Lui demander de jouer plus loin', pose: 'pointe', ok: () => ({ chaleur: -2, r: 'Il a pris la rue d\'à côté. Le silence est revenu, les regards sont partis.' }) }] },
       { id: 'chien', objet: 'chien', nom: 'Un chien sans collier', poids: 3, quand: (S) => S.chien.n < AMI, dit: 'Il te regarde comme si tu étais une saucisse.', choix: [
         { nom: 'Le caresser', pose: 'penche', ok: (S) => ({ chien: 1, r: S.chien.n + 1 >= AMI ? 'Cette fois, il te suit. Tu as un chien.' : 'Il remue la queue, puis repart à ses affaires. Il reviendra.' }) }] },
+      // Le commissaire en personne. Il fait un bout de chemin avec toi.
+      { id: 'flic', qui: 'flic', nom: '{Flic}', poids: 3, rang: 1, quand: (S) => !!S.flic.vise && (S.chaleur >= 25 || S.dossier >= 10), dit: 'Je ne fais que passer. Je passe souvent, vous avez remarqué ?', ages: [[4, 'Vous me tutoyez toujours ? Moi, je préfère rester poli. C\'est mieux pour le dossier.'], [8, 'Il paraît que tout est à vous, maintenant. Je cherchais justement à qui me plaindre.']], choix: [
+        { nom: 'Demander ce qui l\'amène', pose: 'croises', p: 0.6, ok: (S) => (S.contacts.agent ? { chaleur: -6, r: '« La routine. » Vous avez parlé du temps qu\'il fait, un bon quart d\'heure.' } : { vise: 1, r: `« La routine. » Mais tu sais lire à l'envers, et le carnet disait : ${surveille(S)}.` }), ko: () => ({ chaleur: 4, r: '« Vous. » C\'était très clair.' }) },
+        { nom: 'Lui offrir un canapé', pose: 'tend', ok: (S) => ({ argent: -Math.min(S.sale, 20 * debit(S)), ...(S.flic.ruse ? { ruse: 1 } : { chaleur: -5 }), r: 'Livré à son bureau. {Ilflic} y réfléchit mieux, et moins souvent.' }) },
+        { nom: 'Lui souhaiter une bonne journée', pose: 'salue', ok: () => ({ chaleur: -2, r: '{Ilflic} a noté l\'heure, puis que tu souriais.' }) }] },
       // Ceux qui ne viennent que voir quelqu'un d'important.
       { id: 'civil2', qui: 'civil', nom: 'Le même homme, un autre journal', poids: 2, rang: 4, quand: (S) => S.chaleur >= 35, dit: 'Cette fois, le journal est du jour. Les chaussures, elles, n\'ont pas changé.', choix: [
         { nom: 'Lui offrir des chaussures', pose: 'tend', ok: (S) => ({ argent: -Math.min(S.sale, 12 * debit(S)), chaleur: -9, r: 'Du quarante-trois. Il est parti les essayer, dans l\'autre sens.' }) },
@@ -78,7 +84,7 @@
         { nom: 'Lui trouver du travail', pose: 'pointe', ok: () => ({ chaleur: -5, r: 'Il commence lundi. Il ne sait pas quoi. Toi non plus.' }) }] },
     ];
     // Les mêmes gens vieillissent avec toi : ce qu'ils disent suit ton grade.
-    const dire = (S, d) => ((d.ages || []).filter(([r]) => S.rang >= r).pop() || [0, d.dit])[1];
+    const dire = (S, d) => deVille(S, (d.ages || []).filter(([r]) => S.rang >= r).pop()?.[1] || d.dit || '');
     const titre = (S, d) => deVille(S, d.nom);
     const def = (id) => RENCONTRES.find((x) => x.id === id);
     const possibles = (S) => RENCONTRES.filter((x) => (x.rang || 0) <= loin(S) && (!x.quand || x.quand(S)) && x.id !== S.derniereRencontre);
@@ -90,7 +96,7 @@
     }
     const suivante = (S, rng) => { S.rencontre = null; S.prochaineRencontre = S.t + 100 + rng() * 100; };
     // Ce que ferait un choix en ce moment : pour l'écrire sous le bouton avant de cliquer.
-    const issue = (S, c, reussi) => (reussi ? c.ok(S) : c.ko(S));
+    const issue = (S, c, reussi) => { const e = reussi ? c.ok(S) : c.ko(S); return { ...e, r: deVille(S, e.r) }; };
     function repondre(S, i, rng) {
       const r = S.rencontre, c = r && !S.justice && def(r.id).choix[i]; if (!c) return null;
       const reussi = c.p === undefined || rng() < c.p, e = issue(S, c, reussi);

@@ -111,9 +111,15 @@
     // les contacts
     agent: { peau: '#e0ac82', barbe: 'moustache', cheveux: '#6b4226', tete: ['police', '#2f4a73', '#1d2f4c'], haut: ['uniforme', '#3a5a8a', '#e0b850'], bas: ['pantalon', '#23304a'], pieds: ['bottes', '#17171c'], carrure: 1.15 },
     greffier: { peau: '#c98d62', coiffure: 'raie', lunettes: 'carrees', visage: 'fin', humeur: 'inquiet', haut: ['cardigan', '#5f7a5a', '#e0b850', '#f1ece0'], bas: ['pantalon', '#4a4436'], pieds: ['souliers', '#2a1a16'], tientD: 'classeur' },
-    commissaire: { peau: '#e0ac82', cheveux: '#6b4226', coiffure: 'court', barbe: 'rase', humeur: 'fatigue', haut: ['manteau', '#b49a6c', '#5a3440', '#e8dfcb', '#4a4650'], bas: ['pantalon', '#4a4650'], pieds: ['souliers', '#2a1a16'] },
+    commissaire: { peau: '#c98d62', cheveux: '#3a241a', coiffure: 'degrade', barbe: 'moustache', humeur: 'inquiet', haut: ['cuir', '#5a4636', '#e9e2d0'], bas: ['jean', '#34486a'], pieds: ['souliers', '#2a1a16'], montre: '#e0b850' }, // l'adjoint : c'est lui qui a un prix
     journaliste: { peau: '#7c4a2d', coiffure: 'chauve', barbe: 'courte', lunettes: 'carrees', humeur: 'fier', haut: ['gilet', '#6a4a35', '#2f4468', '#efe6d2'], bas: ['pantalon', '#4a4436'], pieds: ['souliers', '#2a1a16'], tientD: 'journal' },
     juge: { peau: '#f1cfb0', cheveux: '#ece8df', coiffure: 'raie', lunettes: 'dorees', rides: 1, haut: ['toge', '#1f1c26', '#a8303a'], bas: ['pantalon', '#1f1c26'], pieds: ['souliers', '#101116'], tientD: 'marteau' },
+    // celui ou celle qui te court après, une personne par ville ; le carnet est de toutes les époques
+    flic_marseille: { peau: '#e0ac82', cheveux: '#8d8a84', coiffure: 'court', barbe: 'rase', rides: 1, humeur: 'fatigue', haut: ['manteau', '#b49a6c', '#5a3440', '#e8dfcb', '#4a4650'], bas: ['pantalon', '#4a4650'], pieds: ['souliers', '#2a1a16'], tientD: 'carnet' },
+    flic_chicago: { peau: '#f1cfb0', cheveux: '#6b4226', coiffure: 'plaque', visage: 'fin', humeur: 'calme', tete: ['feutre', '#3f4a5c'], haut: ['croise', '#52607a', '#2a3346', '#f1ece0'], bas: ['pantalon', '#52607a'], pieds: ['souliers', '#1b1518'], tientD: 'carnet' },
+    flic_miami: { peau: '#a56c43', cheveux: '#17110f', coiffure: 'queue', cils: 1, lunettes: 'soleil', boucles: '#e0b850', humeur: 'calme', haut: ['tailleur', '#f3ead9', '#e0b850', '#3fb8ae'], bas: ['pantalon', '#f3ead9'], pieds: ['souliers', '#c9b48e'], tientD: 'carnet' },
+    flic_tokyo: { peau: '#f1cfb0', cheveux: '#17110f', coiffure: 'raie', barbe: 'rase', lunettes: 'carrees', rides: 1, humeur: 'fatigue', haut: ['costume', '#3a4356', '#8a3a44', '#f1ece0'], bas: ['pantalon', '#3a4356'], pieds: ['souliers', '#1b1518'], tientD: 'carnet' },
+    flic_neoparis: { peau: '#e0ac82', cheveux: '#dfe8f4', coiffure: 'carre', cils: 1, lunettes: 'cyber', cyber: '#ff8ad1', humeur: 'calme', haut: ['uniforme', '#2b5f9c', '#8ff0ff'], bas: ['pantalon', '#1f2f54'], pieds: ['bottes', '#3a4470'], tientD: 'carnet' },
     // les clans
     casta: { peau: '#c98d62', coiffure: 'plaque', barbe: 'moustache', visage: 'large', carrure: 1.35, chaine: '#e0b850', humeur: 'colere', haut: ['chemise', '#8a5238', null], bas: ['pantalon', '#3a2a22'], pieds: ['souliers', '#1b1518'] },
     anciens: { peau: '#f1cfb0', cheveux: '#ece8df', coiffure: 'plaque', barbe: 'fine', rides: 1, humeur: 'calme', ...COSTUME('#9f8fc4', '#4a3a66', '#f7f3ea'), pochette: '#f7f3ea', canne: 1 },
@@ -173,6 +179,7 @@
     ingenieure: { peau: '#553222', coiffure: 'tresses', cils: 1, lunettes: 'carrees', haut: ['gilet', '#39536b', '#e0b850', '#f1ece0'], humeur: 'calme' },
     maire: { peau: '#f1cfb0', cheveux: '#ece8df', coiffure: 'raie', carrure: 1.35, visage: 'large', ...COSTUME('#2a3a5a', '#b4303a'), echarpe: '#3f6fc0', humeur: 'rire' },
     cardinal: { peau: '#e0ac82', cheveux: '#ece8df', coiffure: 'couronne', rides: 1, haut: ['soutane', '#a8202e', '#e0b850'], chaine: '#e0b850', humeur: 'calme' },
+    vieuxflic: { peau: '#e0ac82', cheveux: '#ece8df', coiffure: 'couronne', barbe: 'moustache', rides: 1, haut: ['cardigan', '#7a6a4a', '#4a4650', '#e8dfcb'], humeur: 'content' },
     // gens de la rue
     civil: { peau: '#f1cfb0', cheveux: '#6b4226', barbe: 'moustache', lunettes: 'soleil', haut: ['manteau', '#8a7a5c', null, '#cfc6b0', '#4a4650'], bas: ['pantalon', '#4a4650'], pieds: ['souliers', '#2a1a16'], tete: ['feutre', '#6d5f45'], tientD: 'journal', humeur: 'calme' },
     photographe: { peau: '#e0ac82', cheveux: '#17110f', coiffure: 'court', haut: ['gilet', '#6d6a4a', '#33363f', '#c9c2a8'], bas: ['jean', '#34486a'], pieds: ['bottes', '#3a2618'], tete: ['casquette_dos', '#3a3f4c'], tientD: 'appareil', humeur: 'fier' },
@@ -186,13 +193,14 @@
     panne: 'inconnu', elections: 'candidat', diner: 'anciens', scooter: 'jeune', coupe: 'client', voisins: 'voisine', overdose: 'guetteur', chimiste: 'chimiste', h_anniversaire: 'cuisiniere', h_arrestation: 'inconnu', h_trahison: 'barman',
     livreur: 'livreur', tisane: 'grandmere', tuyau: 'client', cave: 'gardien', controle: 'guetteur', assureur: 'assureur', maillots: 'president', recommande: 'facteur', filature: 'civil', perroquets: 'marin', banquier: 'banquier', conference: 'directrice', destockage: 'confrere',
     syndicat: 'guetteur', broyeuse: 'greffiere', campagne: 'temoin', pompiers: 'pompier', voyante: 'voyante', tournage: 'realisatrice', tonnes: 'impots', mariage: 'anciens', the: 'juge', residence: 'promoteur', arbitre: 'arbitre', taxi: 'taxi', memoires: 'ecrivain', demicode: 'suisse',
-    ministre: 'cabinet', sosie: 'client', cameras: 'ingenieure', statue: 'maire', cardinal: 'cardinal', h_mariage: 'commissaire', h_dette: 'caissiere', // le sosie, lui, prend ton propre visage
-    filleul: 'voisine', gymnase: 'directrice', banc: 'gardien', employe: 'client', copie: 'confrere', portraits: 'ecrivain', ruban: 'maire', retraite: 'commissaire', roses: 'anciens', fille: 'cabinet', necro: 'inconnu' };
+    ministre: 'cabinet', sosie: 'client', cameras: 'ingenieure', statue: 'maire', cardinal: 'cardinal', h_mariage: 'vieuxflic', h_dette: 'caissiere', // le sosie, lui, prend ton propre visage
+    filleul: 'voisine', gymnase: 'directrice', banc: 'gardien', employe: 'client', copie: 'confrere', portraits: 'ecrivain', ruban: 'maire', retraite: 'vieuxflic', roses: 'anciens', fille: 'cabinet', necro: 'inconnu' };
 
   const BAS = { bas: ['pantalon', '#3a3d49'], pieds: ['souliers', '#1f1a1c'] };
   function graine(t) { let h = 2166136261; for (const c of String(t)) h = Math.imul(h ^ c.charCodeAt(0), 16777619); h = Math.imul(h ^ (h >>> 15), 2246822507); h = (h ^ (h >>> 13)) >>> 0; return () => (h = Math.imul(h, 48271) >>> 0 || 1, (h >>> 8) / 16777216); }
   const prend = (l, r) => l[Math.floor(r() * l.length) % l.length];
-  const qui = (id) => GENS[id] ? { ...BAS, ...GENS[id] } : null;
+  // 'flic' est la même fonction partout, mais pas la même tête : elle dépend de la ville.
+  const qui = (id, ville) => { const g = GENS[id === 'flic' ? 'flic_' + (GENS['flic_' + ville] ? ville : 'marseille') : id]; return g ? { ...BAS, ...g } : null; };
 
   // Un patron de commerce : toujours le même pour un nom donné, l'humeur suit son caractère.
   function patron(nom, caractere) {

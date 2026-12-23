@@ -142,7 +142,7 @@
   const CONTACTS = [
     { id: 'agent', nom: 'Agent de quartier', rang: 1, texte: 'Il regarde ailleurs, et il regarde bien.' },
     { id: 'greffier', nom: 'Greffier', rang: 2, texte: 'Les dossiers se perdent plus vite qu\'ils ne s\'ouvrent.' },
-    { id: 'commissaire', nom: 'Commissaire', rang: 4, texte: 'Il sait perdre une adresse, si on l\'appelle à temps.' },
+    { id: 'commissaire', nom: 'Adjoint {duflic}', rang: 4, texte: 'Il sait perdre une adresse, si on l\'appelle à temps.' },
     { id: 'journaliste', nom: 'Rédacteur en chef', rang: 5, texte: 'En première page, toujours quelqu\'un d\'autre.' },
     { id: 'juge', nom: 'Juge', rang: 7, texte: 'Un vice de procédure par affaire. Il en fait collection.' },
   ];
@@ -208,7 +208,7 @@
     { id: 'expert', rang: 5, qui: 'Un musée', texte: 'Ils veulent faire expertiser la toile que tu leur as prêtée. Celle que Madame Encre a finie mardi.', choix: [
       { nom: 'Choisir l\'expert toi-même', ok: { r: '« Une œuvre majeure. » Elle prend de la valeur.', propre: -100, mult: [1.5, 300] } },
       { nom: 'Faire voler la toile', p: 0.6, ok: { r: 'L\'assurance rembourse un faux au prix du vrai.', propre: 200, chaleur: 8 }, ko: { r: 'L\'alarme, elle, était authentique.', chaleur: 24 } }] },
-    { id: 'taupe', rang: 5, qui: 'Le commissaire', texte: 'Les stups ont infiltré quelqu\'un chez toi. Il te vend l\'information, pas l\'amitié.', choix: [
+    { id: 'taupe', rang: 5, qui: 'L\'adjoint {duflic}', texte: 'Les stups ont infiltré quelqu\'un chez toi. Il te vend l\'information, pas l\'amitié.', choix: [
       { nom: 'Payer', ok: { r: 'Tu nourris la taupe de fausses adresses.', propre: -90, chaleur: -30 } },
       { nom: 'Changer toutes les planques', ok: { r: 'Une nuit de camions. Au matin, plus rien.', mult: [0.6, 120], chaleur: -20 } }] },
     { id: 'panne', rang: 6, sauf: ['chicago'], qui: 'Un inconnu', texte: 'Il a tes comptes sur une disquette. Il demande une somme ronde, et il est poli.', choix: [
@@ -460,6 +460,7 @@
     { id: 'journee1', nom: 'Emploi du temps', texte: 'Faire les trois choses du jour', test: (s) => s.journees >= 1 },
     { id: 'journee7', nom: 'Heures supplémentaires', texte: 'Faire les trois choses du jour, sept fois', test: (s) => s.journees >= 7 },
     { id: 'journee30', nom: 'Employé du mois', texte: 'Faire les trois choses du jour, trente fois', test: (s) => s.journees >= 30 },
+    { id: 'carnet25', nom: 'Personnage principal', texte: 'Remplir vingt-cinq lignes du carnet de la police', test: (s) => s.flic.notes.length >= 25 },
     { id: 'villes', nom: 'Le parrain des parrains', texte: 'Conquérir les cinq villes', test: (s) => s.conquises.length >= 5 },
   ];
 

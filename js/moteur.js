@@ -13,6 +13,8 @@
   const B = typeof module !== 'undefined' && module.exports ? require('./police.js') : racine.Police;
   const L = typeof module !== 'undefined' && module.exports ? require('./chantiers.js') : racine.Chantiers;
   const J = typeof module !== 'undefined' && module.exports ? require('./calendrier.js') : racine.Calendrier;
+  const O = typeof module !== 'undefined' && module.exports ? require('./coups.js') : racine.Coups;
+  const FLIC = typeof module !== 'undefined' && module.exports ? require('./commissaire.js') : racine.Commissaire;
   const SUITES = typeof module !== 'undefined' && module.exports ? require('./suites.js') : racine.Suites;
 
   // ---- Équilibrage -------------------------------------------------------
@@ -64,7 +66,7 @@
       entendus: {}, // combien de fois chacun a déjà appelé
       seances: [], // un vrai jour par ligne : date, secondes jouées, grade atteint
       une: '', matin: {}, vies: [], debut: { an: 0, n: 0, p: 0 }, // la page du journal à montrer, le titre du matin, l'album de famille, et ce qui était déjà compté au début de cette vie
-      ...vie.neuf(), ...police.neuf(), ...temps.neuf() };
+      ...vie.neuf(), ...police.neuf(), ...temps.neuf(), ...coups.neuf() };
   }
   // qui : de qui il s'agit ; j : le jour. Une phrase déjà au journal n'y entre pas deux fois : elle remonte en tête, et on compte.
   function noter(S, texte, ton, qui = '') {
@@ -169,7 +171,7 @@
       delete S.hommes[moinsFidele(S)]; S.departs++;
       Object.keys(S.hommes).forEach((h) => fidelite(S, h, libre ? -25 : -100));
     }
-    if (libre) { S.justice = null; S.dossier = 40; S.chaleur = Math.min(S.chaleur, 30); S.calme = S.t + 10 * ECO.JOUR; noter(S, 'Relaxé. Les photographes ont eu ton meilleur profil.', 'bon'); return { libre }; }
+    if (libre) { S.justice = null; S.dossier = 40; S.chaleur = Math.min(S.chaleur, 30); S.calme = S.t + 10 * ECO.JOUR; flic.ecrire(S, 'relaxe'); S.flic.issue = 'relaxe'; noter(S, 'Relaxé. Les photographes ont eu ton meilleur profil.', 'bon'); return { libre }; }
     S.justice = 'cellule'; S.une = 'chute'; S.peine = id === 'coupable' ? 0.75 : 0.5;
     noter(S, 'Condamné. La porte fait exactement le bruit que tu imaginais.', 'mauvais');
     return { libre };
@@ -182,7 +184,7 @@
   // Une vie, pour le journal et l'album de famille : ses dates, son grade, et les descentes de cette vie-là. fin : 'prison', 'main', ou rien si elle continue.
   const annee = (S) => temps.date(S).getUTCFullYear();
   const vecu = (S, fin) => ({ ville: S.ville, de: S.debut.an || V[S.ville].annee, a: annee(S), rang: S.rang, descentes: Math.max(0, S.parees + S.rafles - S.debut.n), parees: Math.max(0, S.parees - S.debut.p), fin });
-  const naitre = (S) => { S.debut = { an: annee(S), n: S.parees + S.rafles, p: S.parees }; };
+  const naitre = (S) => { S.debut = { an: annee(S), n: S.parees + S.rafles, p: S.parees, k: S.coupsReussis, c: S.cartons, j: S.journees, t: S.faits.chantiers, f: S.faits.calme }; };
   // Ce qui t'attend dehors : une part des contacts, et les lieutenants vraiment fidèles.
   function restes(S) {
     const part = S.peine || 0.5;
@@ -196,7 +198,7 @@
     GARDES.concat(['ville', 'generation', 'heritage', 'heritageTotal']).forEach((k) => { N[k] = S[k]; });
     N.peines = S.peines + 1; N.ancienRang = Math.max(S.rang, S.ancienRang);
     N.jours = N.jourRang = S.jours + (evade ? 90 : 730); N.prochainAir = N.jours + 6; // deux ans à l'ombre, sauf tunnel
-    N.vies = [...S.vies, vecu(S, 'prison')].slice(-12); naitre(N); if (evade) N.une = 'evasion';
+    N.vies = [...S.vies, vecu(S, 'prison')].slice(-12); naitre(N); N.flic = flic.garder(S); if (evade) N.une = 'evasion';
     N.heritage += R.heritage; N.heritageTotal += R.heritage;
     N.contacts = id === 'evasion' && !evade ? {} : R.contacts;
     R.fideles.forEach((h) => { N.hommes[h] = { loyaute: S.hommes[h].loyaute }; });
@@ -493,7 +495,8 @@
   }
 
   // ---- Police, chantiers, calendrier -------------------------------------
-  const police = B.creer({ D, M, V, JOUR: ECO.JOUR, niv, niveauMilieu, ferme, mode, perk, atout, mods, effetProduit, effetMarche, payer, ref, noter, fidelite, gestion: () => gestion, arsenal: () => arsenal, air: (S) => temps.air(S) });
+  const flic = FLIC.creer({ JOUR: ECO.JOUR, D, noter, contact: (S, id) => S.contacts[id] || 0 });
+  const police = B.creer({ flic, D, M, V, JOUR: ECO.JOUR, niv, niveauMilieu, ferme, mode, perk, atout, mods, effetProduit, effetMarche, payer, ref, noter, fidelite, gestion: () => gestion, arsenal: () => arsenal, air: (S) => temps.air(S) });
   const chantiers = L.creer({ niv, nbPaliers, payer, ref, noter, ouvert, nomAffaire, A, cout: coutAmelio, gestion: () => gestion, AMELIO_MAX });
   const temps = J.creer({ V, D, noter, ref, gagnerPropre: (S, x) => { S.propre += x; }, instruire, patronAttend, zonePrenable: (S) => S.zones.some((z, i) => !Z.empeche(S, i)), FACADES });
 
@@ -502,32 +505,12 @@
   const Z = G.creer({ payer, prix, ref, ECO, chauffer, instruire, noter, arsenal, gestion: () => gestion, ouvert });
   const gestion = E.creer({ revenuBase, payer, ref, noter, instruire, fidelite, gagner, territoire: Z, G, ouvert, chantiers });
   const zonesRequises = (S) => G.BESOIN[S.rang + 1] || 0;
-  const deVille = (S, txt) => txt.replaceAll('{dore}', V[S.ville].dore).replaceAll('{dame}', V[S.ville].dame); // les mots qui changent d'une ville à l'autre
-  const vie = W.creer({ revenuBase, gainDeal, gagner, chauffer, instruire, noter, prix, fidelite, niv, deVille });
+  const deVille = (S, txt) => flic.dire(S, txt).replaceAll('{dore}', V[S.ville].dore).replaceAll('{dame}', V[S.ville].dame); // les mots qui changent d'une ville à l'autre
+  const vie = W.creer({ flic, surveille: (S) => (S.flic.vise ? M[S.flic.vise].nom.toLowerCase() : ''), revenuBase, gainDeal, gagner, chauffer, instruire, noter, prix, fidelite, niv, deVille });
 
   // ---- Coups -------------------------------------------------------------
-  const maxCoups = (S) => 1 + atout(S, 'reseau');
-  const rangCoup = (id) => D.MILIEUX.findIndex((m) => m.id === C[id].milieu);
-  function chanceCoup(S, id) {
-    const h = D.HOMMES.find((x) => x.milieu === C[id].milieu);
-    return Math.min(0.97, C[id].chance + (S.hommes[h.id] ? S.hommes[h.id].loyaute / 500 : 0) + arsenal.coups(S));
-  }
-  const gainCoup = (S, id) => C[id].gain * revenuBase(S) * (1 + 0.1 * perk(S, 'casse')) * mods(S).coup + 200;
-  function lancerCoup(S, id) {
-    if (S.justice || rangCoup(id) > S.rang || S.coups.length >= maxCoups(S) || S.coups.some((c) => c.id === id)) return false;
-    S.coups.push({ id, fin: S.t + C[id].duree }); return true;
-  }
-  function finirCoups(S, rng) {
-    const finis = S.coups.filter((c) => c.fin <= S.t);
-    if (!finis.length) return;
-    S.coups = S.coups.filter((c) => c.fin > S.t);
-    finis.forEach(({ id }) => {
-      if (rng() < chanceCoup(S, id)) {
-        gagner(S, gainCoup(S, id)); S.coupsReussis++; chauffer(S, C[id].chaleur / 2);
-        noter(S, `${C[id].nom} : réussi. Le butin est à la planque.`, 'bon');
-      } else { chauffer(S, C[id].chaleur); instruire(S, C[id].chaleur / 2); noter(S, `${C[id].nom} : raté. Tout le monde est rentré, les mains vides.`, 'mauvais'); }
-    });
-  }
+  const coups = O.creer({ D, C, H, revenuBase, perk, mods, arsenal: () => arsenal, atout, gagner, chauffer, instruire, noter, fidelite, gestion: () => gestion });
+  const { maxCoups, rangCoup, chanceCoup, gainCoup, lancerCoup } = coups;
 
   // ---- Placements --------------------------------------------------------
   const nomPlacement = (S, id) => I[id].noms[D.VILLES.findIndex((v) => v.id === S.ville)];
@@ -611,7 +594,7 @@
       if (f.rel > 35) f.rel = Math.max(35, f.rel - dt / 480 * fournisseur(S, p.id).type.usure);
     });
     S.effets = S.effets.filter((e) => e.fin > S.t);
-    chantiers.passer(S); finirCoups(S, rng); finirPlacements(S, rng);
+    chantiers.passer(S); coups.passer(S, rng); finirPlacements(S, rng);
     Z.passer(S, dt, rng); gestion.passer(S, dt, rng); vie.passer(S, dt, rng);
     if (S.t >= S.prochainJackpot) {
       S.prochainJackpot = S.t + 60;
@@ -640,7 +623,7 @@
     S.t += dt; S.jours += jours; police.absence(S, jours); S.clients = Math.max(S.clients, Math.min(EQ.clients, S.clients + dt * arrivee(S)));
     S.effets = S.effets.filter((e) => e.fin > S.t);
     // Un procès ne s'ouvre jamais pendant l'absence : le dossier s'arrête juste avant.
-    const d = S.dossier, finis = chantiers.passer(S); finirCoups(S, rng); finirPlacements(S, rng);
+    const d = S.dossier, finis = chantiers.passer(S); coups.absence(S, rng); finirPlacements(S, rng);
     if (S.justice) { S.justice = null; S.dossier = Math.max(d, 95); }
     S.prochainEvt = Math.max(S.prochainEvt, S.t + 20); S.prochainJackpot = S.t + 60; S.calme = Math.max(S.calme, S.t + 2 * ECO.JOUR);
     if (S.contrat) S.contrat.fin += dt;
@@ -724,7 +707,7 @@
     S.conquises = [...new Set(S.conquises.filter((v) => V[v]))];
     S.vies = S.vies.filter((v) => v && V[v.ville] && [v.de, v.a, v.rang, v.descentes, v.parees].every(num) && D.RANGS[v.rang]).slice(-12);
     S.seances = S.seances.filter((x) => x && typeof x.j === 'string' && num(x.s) && num(x.r)).slice(-120);
-    if (![S.debut.an, S.debut.n, S.debut.p].every(num)) S.debut = { an: 0, n: 0, p: 0 };
+    if (![S.debut.an, S.debut.n, S.debut.p].every(num)) S.debut = { an: 0, n: 0, p: 0 }; for (const k of Object.keys(S.debut)) if (!num(S.debut[k])) delete S.debut[k];
     if (!(typeof S.matin.cle === 'string' && Array.isArray(S.matin.z) && num(S.matin.p) && num(S.matin.r))) S.matin = {};
     if (['sacre', 'cinq', 'chute'].includes(o.une) || ['evasion', 'main'].includes(o.une) && S.vies.length) S.une = o.une;
     if (!V[S.ville]) S.ville = 'marseille';
@@ -748,7 +731,7 @@
     if (['allies', 'droit'].includes(o.bonusPeine)) S.bonusPeine = o.bonusPeine;
     const e = o.evenement;
     if (estObjet(e) && defEvt(e.id) && (!defEvt(e.id).homme || S.hommes[e.homme])) S.evenement = { id: e.id, homme: e.homme || null, bis: e.bis === true };
-    gestion.valider(S, o); vie.valider(S, o); police.valider(S, o); temps.valider(S, o); chantiers.valider(S, o);
+    gestion.valider(S, o); vie.valider(S, o); police.valider(S, o); temps.valider(S, o); chantiers.valider(S, o); coups.valider(S, o);
     for (let n = format(o); n < FORMAT; n++) PAS[n](S);
     S.eco = FORMAT;
     return S;
@@ -758,7 +741,7 @@
     nouveau, charger, tropRecente, auGrade, resteAFaire, tick, absence, dealer, attenteClient, gainDeal, revenu, revenuBase, revenuAffaire, revenuMilieu, multEffets, multGlobal, niv, niveauMilieu, perk, mode, ferme, verrou,
     prochainPalier, nomAffaire, capacite, commission, debitBlanchi, lotAffaire, lotFacade, acheterAffaire, acheterFacade,
     coutAmelio, coutContact, plafondContact, corrompre, rangHomme, coutHomme, recruter, coutPrime, prime, coutRang, monter,
-    maxCoups, rangCoup, chanceCoup, gainCoup, lancerCoup, gainAffaire, gainFacade, gainAmelio, attentePour, nomFacade, nomPlacement, plafondMise, mise, placer, P, Q, N, F, G, Z, R, arsenal, E, gestion, vie, OUVERTURES, ouvert, epreuves, zonesRequises, gainVente, effetFournisseur, fournisseur, coupe, coutFournisseur, gererFournisseur, MARGE_MAX, limiteFacade, patronAttend, patron, coutNego, effetNego, negocier, nomProduit, nomQuartier, quartiers, vendu, clients, gainQuartier, effetMarche, vendDur, connait, coutProduit, debloquerProduit, vendre,
+    FLIC, flic, deVille, O, coups, maxCoups, rangCoup, chanceCoup, gainCoup, lancerCoup, gainAffaire, gainFacade, gainAmelio, attentePour, nomFacade, nomPlacement, plafondMise, mise, placer, P, Q, N, F, G, Z, R, arsenal, E, gestion, vie, OUVERTURES, ouvert, epreuves, zonesRequises, gainVente, effetFournisseur, fournisseur, coupe, coutFournisseur, gererFournisseur, MARGE_MAX, limiteFacade, patronAttend, patron, coutNego, effetNego, negocier, nomProduit, nomQuartier, quartiers, vendu, clients, gainQuartier, effetMarche, vendDur, connait, coutProduit, debloquerProduit, vendre,
     defEvt, texteEvt, tirerEvenement, choisir, heuresAbsence, partAbsence, pointsHeritage, villesOuvertes, passerLaMain, appliquerCarnet, coutAtout, acheterAtout };
   if (typeof module !== 'undefined' && module.exports) module.exports = Moteur;
   else racine.Moteur = Moteur;

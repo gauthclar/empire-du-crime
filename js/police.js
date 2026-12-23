@@ -2,6 +2,7 @@
    Rien ne la fait disparaître. On choisit ce qu'on accepte de perdre. */
 (function (racine) {
   'use strict';
+  const racineFlic = typeof module !== 'undefined' && module.exports ? require('./commissaire.js') : racine.Commissaire;
   const R = {
     echelle: 70, // pression qui donne 63 de chaleur ; la courbe plie, et n'atteint jamais 100 toute seule
     monte: 3, descend: 8, // jours pour rejoindre la chaleur visée, à la hausse puis à la baisse
@@ -19,13 +20,14 @@
     { a: 55, nom: 'Comptes épluchés', texte: 'Tes commerces blanchissent 30 % de moins.' },
     { a: 80, nom: 'Mise en examen', texte: 'Descentes moitié plus fréquentes, et chaque pot-de-vin coûte le double.' },
   ];
+  const RUSES = ['vider', 'nier', 'tomber', 'commissaire']; // les réponses à une descente
   // Ce que chaque contact apporte en plus de sa part de discrétion.
   const ROLES = {
-    agent: '6 secondes de plus pour réagir à une descente.', greffier: 'Indispensable pour faire disparaître des pièces, et 3 % de risque en moins à chaque fois.',
+    agent: 'Te dit quel milieu est surveillé. Chaque niveau donne 6 secondes de plus pour réagir à une descente.', greffier: 'Indispensable pour faire disparaître des pièces, et 3 % de risque en moins à chaque fois.',
     commissaire: 'On peut l\'appeler pour annuler une descente. Chaque niveau ajoute 4 % de chances.', journaliste: 'Tes faux pas font 4 % de bruit en moins.', juge: '4 % de chances en plus au procès.',
   };
 
-  function creer({ D, M, V, JOUR, niv, niveauMilieu, ferme, mode, perk, atout, mods, effetProduit, effetMarche, payer, ref, noter, fidelite, gestion, arsenal, air, nomAffaire, A }) {
+  function creer({ D, M, V, JOUR, niv, niveauMilieu, ferme, mode, perk, atout, mods, effetProduit, effetMarche, payer, ref, noter, fidelite, gestion, arsenal, air, flic }) {
     const contact = (S, id) => S.contacts[id] || 0, atteint = (S, i) => S.dossier >= SEUILS[i].a;
     const agir = (S, x) => { S.chaleur = Math.max(0, Math.min(100, S.chaleur + x)); };
     // Un journal bien tenu parle moins fort de tes erreurs.
@@ -40,6 +42,8 @@
     const couverture = (S) => Math.max(R.plancher, (1 - discretion(S)) * (1 - Math.min(R.maxPlanques, gestion().total(S, 'planque'))) * (1 - 0.02 * Math.min(12, perk(S, 'faux'))) * (1 - 0.06 * atout(S, 'silence')) * mods(S).expo);
     const pression = (S) => brute(S) * couverture(S) * V[S.ville].expo * air(S).expo;
     const cible = (S) => 100 * (1 - Math.exp(-pression(S) / R.echelle));
+    // Ce qui se voit, milieu par milieu ; et celui que le commissaire surveille, si quelqu'un te l'a dit.
+    const exposes = (S) => D.MILIEUX.map((m) => [m.id, exposition(S, m.id)]).filter(([, x]) => x > 0), surveille = (S) => (flic.sait(S, exposes(S)) ? S.flic.vise : '');
     // La part d'un milieu dans la chaleur visée.
     const part = (S, m) => { const b = brute(S); return b ? cible(S) * exposition(S, m) / b : 0; };
     // Chance qu'une descente se prépare, par jour.
@@ -47,10 +51,9 @@
 
     // ---- Descente : annoncée, puis subie ou parée
     function annoncer(S, rng) {
-      const l = D.MILIEUX.map((m) => [m.id, exposition(S, m.id)]).filter(([, x]) => x > 0); if (!l.length) return;
-      let x = rng() * l.reduce((s, [, v]) => s + v, 0), m = l[l.length - 1][0]; for (const [id, v] of l) { x -= v; if (x < 0) { m = id; break; } }
+      const m = flic.viser(S, exposes(S), rng); if (!m) return;
       S.descente = { m, fin: S.t + R.preavis + R.parAgent * contact(S, 'agent'), agressif: S.modes[m] === 2 }; // le style est noté à l'annonce : se faire discret ensuite n'efface rien
-      noter(S, `Trois camionnettes attendent, moteur éteint. La police vise ce milieu : ${M[m].nom.toLowerCase()}.`, 'mauvais');
+      noter(S, flic.dire(S, `Trois camionnettes attendent, moteur éteint. {Flic} vise ce milieu : ${M[m].nom.toLowerCase()}.`), 'mauvais');
     }
     const traces = (S, m) => ((S.descente ? S.descente.agressif : S.modes[m] === 2) ? R.traces : 0);
     const plusGrosse = (S, m) => [0, 1, 2].map((k) => m + k).sort((a, b) => niv(S, b) - niv(S, a))[0];
@@ -69,32 +72,36 @@
       if (e.chaleur) agir(S, e.chaleur);
       if (e.dossier) instruire(S, e.dossier);
     }
-    function rafle(S) {
+    // ruse : ce que tu avais tenté. Sans réponse, le commissaire n'apprend rien.
+    function rafle(S, ruse = '') {
       const m = S.descente ? S.descente.m : D.MILIEUX.map((x) => x.id).sort((a, b) => exposition(S, b) - exposition(S, a))[0], e = pleine(S, m);
-      S.descente = null; S.calme = S.t + R.repit * JOUR; S.rafles++; subir(S, e, m);
+      S.descente = null; S.calme = S.t + R.repit * JOUR; S.rafles++; flic.libere(S); flic.retenir(S, ruse, 'subie'); subir(S, e, m);
       noter(S, `Descente de police. ${M[m].nom} : portes sous scellés, billets et matériel dans des cartons.`, 'mauvais');
       return { perte: -e.sale, milieu: m };
     }
     // Les réponses possibles. cout : en argent propre ; refus : pourquoi ce n'est pas possible.
     const service = (S) => 1.5 ** S.faveurs * (atteint(S, 2) ? 2 : 1) * air(S).pots;
     const coutCommissaire = (S) => 5 * ref(S) * service(S);
-    const chanceNier = (S) => 0.35 + 0.03 * contact(S, 'agent'), chanceCommissaire = (S) => 0.6 + 0.04 * contact(S, 'commissaire');
+    // Refaire ce qu'on a fait la dernière fois coûte plus, ou marche moins : u compte les fois de suite.
+    const F = racineFlic.REGLES, chance = (p, u) => Math.max(0.05, p - F.chance * u), pc = (x) => Math.round(100 * x), HOMMES = ['trois', 'quatre', 'cinq', 'six'];
+    const chanceNier = (S) => chance(0.35 + 0.03 * contact(S, 'agent'), flic.usure(S, 'nier')), chanceCommissaire = (S) => chance(0.6 + 0.04 * contact(S, 'commissaire'), flic.usure(S, 'commissaire'));
     function parades(S) {
       if (!S.descente) return []; const { m } = S.descente, gens = Object.keys(S.hommes).length > 0, bande = Math.max(S.rang, S.rangMax) >= 1, tout = pleine(S, m);
+      const part = 0.1 + F.caisse * flic.usure(S, 'vider'), tombent = 3 + F.homme * flic.usure(S, 'tomber'), prevu = (id, t) => (flic.usure(S, id) ? { attendu: flic.dire(S, `{Ilflic} s'y attend : ${t}.`) } : {}), moins = (id, p) => prevu(id, `${pc(p)} % de chances, au lieu de ${pc(p + F.chance * flic.usure(S, id))}`);
       const l = [
-        { id: 'vider', nom: 'Tout déménager cette nuit', ok: { sale: -S.sale * 0.1, ferme: 4, dossier: 5 + traces(S, m), chaleur: -20, r: 'Ils ont trouvé un canapé, une plante verte et une facture payée. Ils ont noté la facture.' } },
-        { id: 'nier', nom: 'Faire comme si de rien n\'était', p: chanceNier(S), ok: { chaleur: -15, r: 'Ils se sont trompés d\'étage. Le voisin du dessus, lui, est très surpris.' }, ko: { ...tout, r: 'Ils savaient exactement où chercher.' } },
+        { id: 'vider', nom: 'Tout déménager cette nuit', ...prevu('vider', `${pc(part)} % de la caisse, au lieu de 10`), ok: { sale: -S.sale * part, ferme: 4, dossier: 5 + traces(S, m), chaleur: -20, r: 'Ils ont trouvé un canapé, une plante verte et une facture payée. Ils ont noté la facture.' } },
+        { id: 'nier', nom: 'Faire comme si de rien n\'était', p: chanceNier(S), ...moins('nier', chanceNier(S)), ok: { chaleur: -15, r: 'Ils se sont trompés d\'étage. Le voisin du dessus, lui, est très surpris.' }, ko: { ...tout, r: 'Ils savaient exactement où chercher.' } },
       ];
-      if (bande) l.push({ id: 'tomber', nom: 'Laisser trois hommes tomber', refus: S.troupes < 3 ? 'il te faut trois hommes en réserve' : '', ok: { hommes: -3, ...(gens ? { loyaute: -8 } : {}), dossier: 7 + traces(S, m), chaleur: -20, r: 'Ils ont tout avoué, surtout ce qu\'ils n\'avaient pas fait.' } });
-      if (contact(S, 'commissaire')) l.push({ id: 'commissaire', nom: 'Appeler le commissaire', cout: coutCommissaire(S), p: chanceCommissaire(S), ok: { chaleur: -15, r: 'Un pneu crevé, une adresse mal recopiée. Ça arrive aux meilleurs.' }, ko: { ...tout, r: 'Il était en vacances. Son adjoint, non.' } });
+      if (bande) l.push({ id: 'tomber', nom: `Laisser ${HOMMES[tombent - 3]} hommes tomber`, ...prevu('tomber', `${HOMMES[tombent - 3]} hommes, au lieu de trois`), refus: S.troupes < tombent ? `il te faut ${HOMMES[tombent - 3]} hommes en réserve` : '', ok: { hommes: -tombent, ...(gens ? { loyaute: -8 } : {}), dossier: 7 + traces(S, m), chaleur: -20, r: 'Ils ont tout avoué, surtout ce qu\'ils n\'avaient pas fait.' } });
+      if (contact(S, 'commissaire')) l.push({ id: 'commissaire', nom: 'Appeler son adjoint', cout: coutCommissaire(S), p: chanceCommissaire(S), ...moins('commissaire', chanceCommissaire(S)), ok: { chaleur: -15, r: 'Un pneu crevé, une adresse mal recopiée. Ça arrive aux meilleurs.' }, ko: { ...tout, r: flic.dire(S, 'L\'adjoint était en vacances. {Flic}, non.') } });
       return l;
     }
     function parer(S, id, rng) {
       const c = parades(S).find((x) => x.id === id); if (!c || c.refus || S.justice) return null;
       if (c.cout) { if (!payer(S, 'propre', c.cout)) return null; S.faveurs++; }
       const { m } = S.descente, reussi = c.p === undefined || rng() < c.p;
-      if (!reussi) { rafle(S); return { reussi, texte: c.ko.r }; }
-      S.descente = null; S.calme = S.t + R.repit * JOUR; S.parees++; subir(S, c.ok, m); noter(S, c.ok.r, 'bon'); return { reussi, texte: c.ok.r };
+      if (!reussi) { rafle(S, id); return { reussi, texte: c.ko.r }; }
+      S.descente = null; S.calme = S.t + R.repit * JOUR; S.parees++; flic.libere(S); flic.retenir(S, id, 'paree'); subir(S, c.ok, m); noter(S, c.ok.r, 'bon'); return { reussi, texte: c.ok.r };
     }
 
     // ---- Dossier
@@ -128,7 +135,7 @@
       S.faveurs = Math.max(0, S.faveurs - j / R.oubliFaveur); S.nettoyages = Math.max(0, S.nettoyages - j / R.oubliPieces);
       if (S.chaleur < 45) S.faits.calme += j;
       const p = pente(S); if (p < 0) S.dossier = Math.max(0, S.dossier + p * j); else if (p) instruire(S, p * j / mods(S).preuve);
-      if (S.justice) return null;
+      if (S.justice) return null; flic.passer(S); if (!S.descente) flic.viser(S, exposes(S), rng);
       if (S.descente) return S.t >= S.descente.fin ? rafle(S) : null;
       const r = risque(S); if (r && (S.t >= S.calme || r >= 1) && rng() < 1 - (1 - Math.min(0.9999, r)) ** j) annoncer(S, rng);
       return null;
@@ -138,11 +145,11 @@
       const c = cible(S); S.chaleur = c + (S.chaleur - c) * Math.exp(-jours / inertie(S, c)); if (S.chaleur < R.oubli) S.dossier = Math.max(0, S.dossier - R.prescription * jours);
       S.faveurs = Math.max(0, S.faveurs - jours / R.oubliFaveur); S.nettoyages = Math.max(0, S.nettoyages - jours / R.oubliPieces);
     }
-    const neuf = () => ({ descente: null, calme: 0, faveurs: 0, nettoyages: 0, pretEtouffer: 0, pretNettoyer: 0, parees: 0 });
-    function valider(S, o) { const d = o.descente; S.descente = d && M[d.m] && niveauMilieu(S, d.m) && Number.isFinite(d.fin) ? { m: d.m, fin: d.fin, agressif: d.agressif === true } : null; }
-    return { chauffe, chauffer, taille, exposition, brute, discretion, couverture, pression, cible, part, risque, pente, atteint, annoncer, pleine, rafle, parades, parer, coutCommissaire, instruire, coutEtouffer, attenteEtouffer, etouffer, coutNettoyer, attenteNettoyer, risqueNettoyer, nettoyer, service, passer, absence, neuf, valider };
+    const neuf = () => ({ ...flic.neuf(), descente: null, calme: 0, faveurs: 0, nettoyages: 0, pretEtouffer: 0, pretNettoyer: 0, parees: 0 });
+    function valider(S, o) { const d = o.descente; S.descente = d && M[d.m] && niveauMilieu(S, d.m) && Number.isFinite(d.fin) ? { m: d.m, fin: d.fin, agressif: d.agressif === true } : null; flic.valider(S, o, RUSES); }
+    return { flic, surveille, exposes, chauffe, chauffer, taille, exposition, brute, discretion, couverture, pression, cible, part, risque, pente, atteint, annoncer, pleine, rafle, parades, parer, coutCommissaire, instruire, coutEtouffer, attenteEtouffer, etouffer, coutNettoyer, attenteNettoyer, risqueNettoyer, nettoyer, service, passer, absence, neuf, valider };
   }
-  const X = { REGLES: R, SEUILS, ROLES, creer };
+  const X = { REGLES: R, SEUILS, ROLES, RUSES, creer };
   if (typeof module !== 'undefined' && module.exports) module.exports = X;
   else racine.Police = X;
 })(typeof window !== 'undefined' ? window : globalThis);

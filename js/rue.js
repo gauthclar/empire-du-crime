@@ -18,6 +18,8 @@
       if (e.dossier) l.push(['dossier\u00a0' + signe(e.dossier * (e.dossier > 0 ? M.mods(etat()).preuve : 1)), e.dossier < 0]);
       if (e.clients) l.push([`+${e.clients} clients dans la rue`, true]);
       if (e.loyaute) l.push(['loyauté de tous ' + signe(e.loyaute), true]);
+      if (e.vise) l.push(['tu sauras quel milieu est surveillé', true]);
+      if (e.ruse) l.push(['tes habitudes sont oubliées', true]);
       if (e.chien) l.push([etat().chien.n + 1 < V.AMI ? 'il s\'attache à toi' : 'il reste avec toi', true]);
       return l;
     }
